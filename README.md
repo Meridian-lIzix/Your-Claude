@@ -94,7 +94,3 @@ docs/              截图
 config.json        主配置
 install.ps1        Windows 自启安装
 ```
-
-## 许可
-
-MIT（可按需修改）
