@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "port": 8788,
+  "openBrowserOnInstall": true,
+  "usageLimits": {
+    "session5hTokens": 200000000,
+    "session5hUsd": 50,
+    "weekly7dTokens": 2000000000,
+    "weekly7dUsd": 500
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+logs/
+*.log
+launch_hidden.vbs
+data/hud-usage.json
+.serena/
+.agents/
+.codex/
+.obsidian/
+.DS_Store
+Thumbs.db

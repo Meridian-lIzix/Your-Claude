@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Claude</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20260714-icons2" />
+  <link rel="stylesheet" href="/styles.css?v=20260714-icons1" />
+  <link rel="stylesheet" href="/receipt.css" />
+  <link rel="stylesheet" href="/dashboard.css?v=20260714-layout1" />
+  <link rel="stylesheet" href="/usage.css" />
+  <link rel="stylesheet" href="/custom.css" />
+  <link rel="stylesheet" href="/anamnesis.css?v=20260715-collapse1" />
+</head>
+<body>
+  <div class="app">
+
+    <nav class="nav-rail" id="navRail">
+      <a class="nav-brand" href="#/dashboard" aria-label="Your Claude dashboard">
+        <img src="/claude-logo.jpg" alt="Claude" />
+        <span class="nav-brand-copy"><strong>Your Claude</strong><span>Local workspace</span></span>
+      </a>
+      <a class="nav-btn" data-route="#/dashboard" href="#/dashboard">
+        <span class="ni ni-dashboard" aria-hidden="true"></span><span class="nl">仪表盘</span>
+      </a>
+      <a class="nav-btn" data-route="#/" href="#/">
+        <span class="ni ni-chat" aria-hidden="true"></span><span class="nl">对话</span>
+      </a>
+      <a class="nav-btn" data-route="#/usage" href="#/usage">
+        <span class="ni ni-usage" aria-hidden="true"></span><span class="nl">额度</span>
+      </a>
+      <a class="nav-btn" data-route="#/settings" href="#/settings"><span class="ni ni-custom" aria-hidden="true"></span><span class="nl">设置</span></a>
+      <div class="nav-foot">
+        <span class="nav-status"><span class="status-dot" id="healthDot" data-tip="服务状态"></span><span>Local service</span></span>
+      </div>
+    </nav>
+
+    <div class="views" id="views">
+
+      <section class="view view-conv active" id="page-conv">
+        <aside class="sidebar" id="sidebar">
+          <header class="brand">
+            <div class="brand-text">
+              <h1>Claude&nbsp;Code</h1>
+              <p>对话历史可视化</p>
+            </div>
+          </header>
+
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="search" type="text" placeholder="搜索标题、文件夹、内容…" autocomplete="off" />
+          </div>
+
+          <div id="quotaMini" class="quota-mini-slot"></div>
+
+          <div class="list-meta" id="listMeta">加载中…</div>
+          <div class="conv-list scroll-zone" id="convList" tabindex="0"></div>
+
+          <footer class="sidebar-foot">
+            <button class="ghost-btn" id="refreshBtn" data-tip="重新扫描会话目录">刷新</button>
+          </footer>
+        </aside>
+
+        <main class="main" id="main">
+
+          <section class="elements-card" id="elementsCard" hidden>
+            <div class="elements-grid">
+              <div class="el-block">
+                <div class="el-label">对话所在文件夹 <span class="hint">（重启须在此目录执行）</span></div>
+                <div class="el-value-row">
+                  <code class="el-folder" id="elFolder">—</code>
+                  <button class="copy-btn" data-copy="elFolder" data-tip="复制路径">复制</button>
+                </div>
+              </div>
+
+              <div class="el-block">
+                <div class="el-label">重启该对话指令 <span class="hint">PowerShell</span></div>
+                <div class="terminal" id="terminalBox">
+                  <div class="terminal-bar">
+                    <span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span>
+                    <span class="terminal-title">PowerShell</span>
+                    <button class="copy-btn solid" data-copy="elCommand" data-tip="复制指令">复制指令</button>
+                  </div>
+                  <pre class="terminal-body"><span class="ps-prompt">PS&gt;</span> <code id="elCommand">—</code></pre>
+                </div>
+              </div>
+
+              <div id="convHud" class="conv-hud-slot"></div>
+            </div>
+          </section>
+
+          <section class="preview scroll-zone" id="preview" tabindex="0">
+            <button class="full-preview-back" id="fullPreviewBack" type="button" hidden>
+              <span class="back-icon" aria-hidden="true"></span>返回
+            </button>
+            <div class="empty-state" id="emptyState">
+              <div class="empty-mark" aria-hidden="true"></div>
+              <h2>选择一段对话开始预览</h2>
+              <p>左侧列表中的每条记录都是一次 Claude Code 会话。<br/>点击即可在此处查看完整的对话历史。</p>
+            </div>
+            <div class="transcript" id="transcript"></div>
+          </section>
+        </main>
+      </section>
+
+      <section class="view view-page scroll-zone" id="page-dashboard"></section>
+
+      <section class="view view-page scroll-zone" id="page-usage"></section>
+      <section class="view view-page scroll-zone" id="page-custom"></section>
+    </div>
+  </div>
+
+  <div class="receipt-stage" id="receiptStage" aria-hidden="true"></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>window.ChatsApp = window.ChatsApp || {};</script>
+  <script src="/icons.js?v=20260715-disk1"></script>
+  <script src="/charts.js"></script>
+  <script src="/datepicker.js?v=20260714-icons1"></script>
+  <script src="/receipt.js?v=20260715-crab1"></script>
+  <script src="/dashboard.js?v=20260715-cachehit1"></script>
+  <script src="/usage.js?v=20260715-reset1"></script>
+  <script src="/custom.js?v=20260714-icons1"></script>
+  <script src="/app.js?v=20260715-collapse1"></script>
+</body>
+</html>

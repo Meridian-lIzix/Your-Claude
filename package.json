@@ -1,0 +1,13 @@
+{
+  "name": "your-claude",
+  "version": "1.0.0",
+  "description": "本地可视化 Claude Code 对话历史、Token 用量与额度的轻量面板（零第三方依赖，纯 Node.js）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT"
+}
