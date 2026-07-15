@@ -94,3 +94,13 @@ docs/              截图
 config.json        主配置
 install.ps1        Windows 自启安装
 ```
+
+## 许可
+
+本项目原创源码与原创设计采用 [MIT License](LICENSE) 许可。MIT 许可仅覆盖本项目版权人有权许可的原创源码与原创设计；第三方名称、商标、Logo、图标、字体及其他品牌资源不在此授权范围内。排除项与第三方许可详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 免责声明
+
+本项目是非官方社区项目，与 Anthropic 不存在隶属关系，亦未获得 Anthropic 的赞助或背书。Claude、Claude Code、Anthropic 及相关名称和标识归其相应权利人所有。
+
+将第三方名称和品牌资源排除在本项目 MIT 授权范围之外，不构成、替代或暗示任何品牌、商标或 Logo 使用许可。本项目不声明已经获得 Anthropic 的品牌授权；任何使用、修改或再分发相关品牌资源的行为，均应由使用者自行确认并取得所需许可。
