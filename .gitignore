@@ -3,6 +3,7 @@ logs/
 *.log
 launch_hidden.vbs
 data/hud-usage.json
+data/extra-usage.json
 .serena/
 .agents/
 .codex/

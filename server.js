@@ -6,6 +6,7 @@ const path = require('path');
 const os = require('os');
 const analytics = require('./lib/analytics');
 const usage = require('./lib/usage');
+const extraLedger = require('./lib/extra-usage');
 const { normalizeModel } = require('./lib/pricing');
 const pricing = require('./lib/pricing');
 
@@ -353,6 +354,7 @@ const server = http.createServer((req, res) => {
         to: u.searchParams.get('to'),
       });
       stats.currency = pricing.currency();
+      stats.extraUsage = extraLedger.summary();
       return sendJson(res, 200, stats);
     }
     if (p === '/api/usage-local') {
