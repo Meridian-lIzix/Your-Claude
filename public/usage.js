@@ -275,7 +275,9 @@
   function heatmapHtml(local) {
     const counts = (local.overview && local.overview.dayCounts) || {};
     const tokens = (local.overview && local.overview.dayTokens) || {};
-    const max = Math.max(1, ...Object.values(counts));
+    const maxCount = Math.max(1, ...Object.values(counts));
+    const maxTokens = Math.max(1, ...Object.values(tokens));
+    const levelOf = (value, max) => (value > 0 ? Math.max(1, Math.min(4, Math.ceil((value / max) * 4))) : 0);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const currentWeek = new Date(today);
@@ -294,10 +296,11 @@
         current.setDate(start.getDate() + week * 7 + day);
         const key = dateKey(current);
         const count = counts[key] || 0;
+        const tok = tokens[key] || 0;
         const future = key > local.todayKey;
         const out = future || (local.startKey && key < local.startKey);
-        const level = count ? Math.max(1, Math.min(4, Math.ceil((count / max) * 4))) : 0;
-        const tip = future ? '' : ' data-tip="' + esc(shortDate(key) + ' · ' + count + ' sessions · ' + C.fmtNum(tokens[key] || 0) + ' tokens') + '"';
+        const level = Math.max(levelOf(count, maxCount), levelOf(tok, maxTokens));
+        const tip = future ? '' : ' data-tip="' + esc(shortDate(key) + ' · ' + count + ' sessions · ' + C.fmtNum(tok) + ' tokens') + '"';
         days.push('<span class="usg-heat-cell level-' + level + (out ? ' out' : '') + '"' + tip + '></span>');
       }
       weeks.push('<span class="usg-heat-week">' + days.join('') + '</span>');
@@ -468,22 +471,61 @@
       '</div></section>';
   }
 
+  function amount(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'object') {
+      if (v.amount_minor == null) return null;
+      const minor = +v.amount_minor;
+      if (!isFinite(minor)) return null;
+      return minor / Math.pow(10, v.exponent != null ? +v.exponent || 0 : 2);
+    }
+    const n = +v;
+    return isFinite(n) ? n : null;
+  }
+
+  function money(n) {
+    const v = amount(n);
+    return v == null ? null : '$' + v.toFixed(2);
+  }
+
+  function creditsAmount(credits, exponent) {
+    const c = +credits;
+    if (credits == null || !isFinite(c)) return null;
+    const e = isFinite(+exponent) ? +exponent : 2;
+    return c / Math.pow(10, e);
+  }
+
   function spendUsageCard(d) {
     const spend = d.spend || {};
     const extra = d.extraUsage || {};
-    const used = spend.usedUsd != null ? '$' + (+spend.usedUsd).toFixed(2) : '暂无官方数据';
-    const lim = spend.limitUsd != null ? '$' + (+spend.limitUsd).toFixed(2) : (spend.enabled ? '无上限' : '未启用');
-    const pct = spend.percent != null ? pct1(spend.percent) : '暂无官方数据';
-    const extraText = extra.isEnabled
-      ? (extra.usedCredits != null ? esc(extra.usedCredits) : '已启用')
-      : (extra.disabledReason ? '未启用：' + extra.disabledReason : '未启用');
+    const acc = extra.accumulated || {};
+    const rows = [];
+    const kv = (label, value) =>
+      '<div class="usg-kv"><span>' + esc(label) + '</span><b class="usg-val' + valueClass(value) + '">' + esc(value) + '</b></div>';
+
+    const push = (label, value) => { if (value != null && value !== '') rows.push(kv(label, value)); };
+
+    push('消费状态', spend.enabled ? '已启用' : '未启用');
+    push('已用', money(spend.usedUsd));
+    push('上限', money(spend.limitUsd));
+    push('用量比例', spend.percent != null && isFinite(+spend.percent) ? pct1(spend.percent) : null);
+
+    const monthly = money(creditsAmount(extra.monthlyLimit, extra.exponent));
+    const current = money(creditsAmount(extra.usedCredits, extra.exponent));
+    if (extra.isEnabled) {
+      push('本期额外用量', current ? current + (monthly ? ' / ' + monthly : '') : '已启用');
+    } else {
+      push('本期额外用量', extra.disabledReason ? '未启用：' + extra.disabledReason : '未启用');
+    }
+
+    push('累计额外消费', money(acc.totalAmount));
+    push('累计额外额度', acc.totalCredits != null && isFinite(+acc.totalCredits)
+      ? fmtInt(acc.totalCredits) + ' credits' : null);
+    push('已结算周期', acc.periods > 0 ? fmtInt(acc.periods) + ' 期' : null);
+
     return '' +
       '<section class="panel usg-spend"><h3 class="section-title"><span class="st-ico">' + I('receipt') + '</span>额外用量 / 消费</h3>' +
-        '<div class="usg-kv"><span>消费状态</span><b class="usg-val' + valueClass(spend.enabled ? '已启用' : '未启用') + '">' + esc(spend.enabled ? '已启用' : '未启用') + '</b></div>' +
-        '<div class="usg-kv"><span>已用</span><b class="usg-val' + valueClass(used) + '">' + esc(used) + '</b></div>' +
-        '<div class="usg-kv"><span>上限</span><b class="usg-val' + valueClass(lim) + '">' + esc(lim) + '</b></div>' +
-        '<div class="usg-kv"><span>用量比例</span><b class="usg-val' + valueClass(pct) + '">' + esc(pct) + '</b></div>' +
-        '<div class="usg-kv"><span>额外额度</span><b class="usg-val' + valueClass(extraText) + '">' + esc(extraText) + '</b></div>' +
+        rows.join('') +
       '</section>';
   }
 
