@@ -183,6 +183,7 @@
         svg.appendChild(el('path', { d: area, fill: col, 'fill-opacity': 0.08, stroke: 'none' }));
       }
       svg.appendChild(el('path', { d, fill: 'none', stroke: col, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      if (n > 90) return;
       pts.forEach((p, i) => {
         const dot = el('circle', {
           cx: p[0], cy: p[1], r: 2.6, fill: col,

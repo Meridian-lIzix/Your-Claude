@@ -6,12 +6,13 @@
   const I = (n, s) => (window.ChatsIcons ? window.ChatsIcons.ic(n, s || 16) : '');
 
   const RANGES = [
-    { days: 7, label: '近 7 天' },
-    { days: 14, label: '近 14 天' },
-    { days: 30, label: '近 30 天' },
+    { key: 'all', label: '全部' },
+    { key: '7', label: '近 7 天' },
+    { key: '14', label: '近 14 天' },
+    { key: '30', label: '近 30 天' },
   ];
 
-  let state = { range: 7, customFrom: '', customTo: '', data: null, loading: false, reqSeq: 0 };
+  let state = { range: 'all', customFrom: '', customTo: '', data: null, loading: false, reqSeq: 0 };
   let mountedEl = null;
 
   function esc(s) { return A && A.esc ? A.esc(s) : String(s == null ? '' : s); }
@@ -25,13 +26,17 @@
   function isSynthetic(m) { return m === '<synthetic>'; }
   function modelLabel(m) { return isSynthetic(m) ? '其它' : m; }
 
-  async function fetchStats(days) {
+  function isFullRange() {
+    return state.range === 'all' && !state.customFrom && !state.customTo;
+  }
+
+  async function fetchStats(range) {
     const params = new URLSearchParams();
     if (state.customFrom && state.customTo) {
       params.set('from', state.customFrom);
       params.set('to', state.customTo);
     } else {
-      params.set('range', days);
+      params.set('range', range);
     }
     const r = await fetch('/api/stats?' + params.toString(), { cache: 'no-store' });
     if (!r.ok) throw new Error('stats ' + r.status);
@@ -68,9 +73,9 @@
     }
   }
 
-  function setRange(days) {
-    if (state.range === days && !state.customFrom && !state.customTo) return;
-    state.range = days;
+  function setRange(key) {
+    if (state.range === key && !state.customFrom && !state.customTo) return;
+    state.range = key;
     state.customFrom = '';
     state.customTo = '';
     markSegActive();
@@ -83,7 +88,7 @@
     if (!mountedEl) return;
     const custom = !!(state.customFrom && state.customTo);
     mountedEl.querySelectorAll('.dash-seg').forEach((b) => {
-      const on = !custom && +b.dataset.range === state.range;
+      const on = !custom && b.dataset.range === String(state.range);
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
@@ -96,7 +101,7 @@
     }
     state.customFrom = from;
     state.customTo = to;
-    state.range = 0;
+    state.range = '';
     state.data = null;
     const pop = document.getElementById('dashDatePop');
     if (pop) pop.hidden = true;
@@ -126,10 +131,11 @@
   }
 
   function head() {
-    const segs = RANGES.map((r) =>
-      '<button class="dash-seg' + (r.days === state.range ? ' active' : '') +
-      '" type="button" aria-pressed="' + (r.days === state.range ? 'true' : 'false') + '" data-range="' + r.days + '">' + esc(r.label) + '</button>'
-    ).join('');
+    const segs = RANGES.map((r) => {
+      const on = !(state.customFrom && state.customTo) && r.key === String(state.range);
+      return '<button class="dash-seg' + (on ? ' active' : '') +
+        '" type="button" aria-pressed="' + (on ? 'true' : 'false') + '" data-range="' + r.key + '">' + esc(r.label) + '</button>';
+    }).join('');
     return '' +
       '<div class="page-head">' +
         '<div class="pt">' +
@@ -155,7 +161,7 @@
       b.addEventListener('click', () => {
         const pop = document.getElementById('dashDatePop');
         if (pop) pop.hidden = true;
-        setRange(+b.dataset.range);
+        setRange(b.dataset.range);
       });
     });
     const db = document.getElementById('dashDateBtn');
@@ -215,10 +221,15 @@
   function kpiGrid(T, TD, d) {
     const hit = d.cacheHitRate != null ? (d.cacheHitRate * 100).toFixed(1) + '%' : '—';
     const avg = d.avgResponseSec != null ? d.avgResponseSec.toFixed(1) : '—';
+    const full = isFullRange();
+    const scope = full ? '累计' : '区间';
+    const extra = d.extraUsage || {};
+    const extraAmount = full ? (+extra.totalAmount || 0) : 0;
+    const costSub = extraAmount > 0 ? '额外用量实付 ' + C.fmtUsd(extraAmount) : null;
     const cards = [
-      kpi(I('wallet', 15), '累计消费', C.fmtUsd(T.cost), null),
+      kpi(I('wallet', 15), scope + '消费', C.fmtUsd(T.cost), costSub),
       kpi(I('coins', 15), '今日消费', C.fmtUsd(TD.cost), null),
-      kpi(I('database', 15), '累计 Token', C.fmtNum(T.tokens),
+      kpi(I('database', 15), scope + ' Token', C.fmtNum(T.tokens),
         '输入 ' + C.fmtNum(T.input) + ' · 输出 ' + C.fmtNum(T.output)),
       kpi(I('hash', 15), '今日 Token', C.fmtNum(TD.tokens),
         '输入 ' + C.fmtNum(TD.input) + ' · 输出 ' + C.fmtNum(TD.output)),
@@ -438,6 +449,7 @@
           height: 230,
           padLeft: 72,
           yFormat: C.fmtUsd,
+          labelStep: Math.max(1, Math.ceil(labels.length / 8)),
         }));
       } else {
         spendEl.innerHTML = '<div class="dash-mini-empty muted">区间内暂无消费数据</div>';
