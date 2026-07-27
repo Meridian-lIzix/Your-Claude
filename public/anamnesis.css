@@ -66,11 +66,12 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --radius-2xl: 28px;
+  --radius-base: 14px;
+  --radius-sm: var(--radius-base);
+  --radius-md: var(--radius-base);
+  --radius-lg: var(--radius-base);
+  --radius-xl: var(--radius-base);
+  --radius-2xl: var(--radius-base);
   --radius-full: 999px;
   --shadow-xs: 0 1px 2px oklch(0.27 0.006 60 / 0.06);
   --shadow-sm: 0 1px 2px oklch(0.27 0.006 60 / 0.06), 0 2px 6px oklch(0.27 0.006 60 / 0.06);
@@ -645,7 +646,7 @@ body.is-full-preview .preview { padding-top: var(--space-5); box-shadow: var(--s
   min-height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-base);
   background: transparent;
   color: var(--text-muted);
   box-shadow: none;
@@ -927,3 +928,47 @@ body.is-full-preview .preview { padding-top: var(--space-5); box-shadow: var(--s
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.ghost-btn,
+.copy-btn,
+.el-folder,
+.full-preview-back,
+.toast,
+.nav-brand,
+.nav-btn,
+.ci-sub .tag,
+.conv-header .chip,
+.msg-role .avatar,
+.bubble img,
+.bubble code.inline,
+.bubble pre.code,
+.fold > summary .badge,
+.kpi .kl .kico,
+.cc-tip,
+.cc-cal-field,
+.cc-cal-nav,
+.cc-cal-day,
+.cc-cal-apply,
+.drr-chip,
+.usg-banner code,
+.usg-qreset .usg-rico,
+.usg-qreadout span,
+.usg-insight-range,
+.usg-overview-grid,
+.usg-localtag,
+.usg-mini-tag,
+.usg-mini-percent,
+.pp-num,
+.pp-text,
+.pp-save-btn,
+.pp-badge,
+.pp-override-badge,
+.rcpt-head .rcpt-spark,
+.rcpt-slot {
+  border-radius: var(--radius-base);
+}
+
+.cc-cal-day.edge-from { border-radius: var(--radius-base) 0 0 var(--radius-base); }
+.cc-cal-day.edge-to { border-radius: 0 var(--radius-base) var(--radius-base) 0; }
+.cc-cal-day.edge.single { border-radius: var(--radius-base); }
+.cc-cal-day.inrange { border-radius: 0; }
