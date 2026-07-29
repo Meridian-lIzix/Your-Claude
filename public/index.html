@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Your Claude</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20260714-icons2" />
-  <link rel="stylesheet" href="/styles.css?v=20260714-icons1" />
-  <link rel="stylesheet" href="/receipt.css" />
-  <link rel="stylesheet" href="/dashboard.css?v=20260714-layout1" />
-  <link rel="stylesheet" href="/usage.css" />
-  <link rel="stylesheet" href="/custom.css" />
-  <link rel="stylesheet" href="/anamnesis.css?v=20260715-collapse1" />
+  <link rel="stylesheet" href="/styles.css?v=20260729-buttons1" />
+  <link rel="stylesheet" href="/receipt.css?v=20260729-buttons1" />
+  <link rel="stylesheet" href="/dashboard.css?v=20260729-buttons1" />
+  <link rel="stylesheet" href="/usage.css?v=20260729-tier1" />
+  <link rel="stylesheet" href="/custom.css?v=20260729-buttons1" />
+  <link rel="stylesheet" href="/anamnesis.css?v=20260729-buttons7" />
 </head>
 <body>
   <div class="app">
@@ -31,7 +31,8 @@
       </a>
       <a class="nav-btn" data-route="#/settings" href="#/settings"><span class="ni ni-custom" aria-hidden="true"></span><span class="nl">设置</span></a>
       <div class="nav-foot">
-        <span class="nav-status"><span class="status-dot" id="healthDot" data-tip="服务状态"></span><span>Local service</span></span>
+        <a class="nav-live" id="navLive" href="#/dashboard" hidden><span class="nav-live-dot" aria-hidden="true"></span><span id="navLiveText"></span></a>
+        <span class="nav-status"><span class="status-dot" id="healthDot" data-tip="服务状态"></span><span id="navServiceText">Local service</span></span>
       </div>
     </nav>
 
@@ -57,7 +58,7 @@
           <div class="conv-list scroll-zone" id="convList" tabindex="0"></div>
 
           <footer class="sidebar-foot">
-            <button class="ghost-btn" id="refreshBtn" data-tip="重新扫描会话目录">刷新</button>
+            <button class="ghost-btn" id="refreshBtn">刷新</button>
           </footer>
         </aside>
 
@@ -69,7 +70,7 @@
                 <div class="el-label">对话所在文件夹 <span class="hint">（重启须在此目录执行）</span></div>
                 <div class="el-value-row">
                   <code class="el-folder" id="elFolder">—</code>
-                  <button class="copy-btn" data-copy="elFolder" data-tip="复制路径">复制</button>
+                  <button class="copy-btn" data-copy="elFolder">复制</button>
                 </div>
               </div>
 
@@ -79,7 +80,7 @@
                   <div class="terminal-bar">
                     <span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span>
                     <span class="terminal-title">PowerShell</span>
-                    <button class="copy-btn solid" data-copy="elCommand" data-tip="复制指令">复制指令</button>
+                    <button class="copy-btn solid" data-copy="elCommand">复制指令</button>
                   </div>
                   <pre class="terminal-body"><span class="ps-prompt">PS&gt;</span> <code id="elCommand">—</code></pre>
                 </div>
@@ -116,12 +117,13 @@
 
   <script>window.ChatsApp = window.ChatsApp || {};</script>
   <script src="/icons.js?v=20260715-disk1"></script>
-  <script src="/charts.js"></script>
+  <script src="/charts.js?v=20260729-buttons1"></script>
   <script src="/datepicker.js?v=20260714-icons1"></script>
-  <script src="/receipt.js?v=20260715-crab1"></script>
-  <script src="/dashboard.js?v=20260715-cachehit1"></script>
-  <script src="/usage.js?v=20260715-reset1"></script>
+  <script src="/receipt.js?v=20260729-perf1"></script>
+  <script src="/live.js?v=20260729-local1"></script>
+  <script src="/dashboard.js?v=20260729-tier1"></script>
+  <script src="/usage.js?v=20260729-tier1"></script>
   <script src="/custom.js?v=20260714-icons1"></script>
-  <script src="/app.js?v=20260715-collapse1"></script>
+  <script src="/app.js?v=20260729-buttons1"></script>
 </body>
 </html>

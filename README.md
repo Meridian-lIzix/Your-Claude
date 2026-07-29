@@ -61,17 +61,31 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 程序自动读取当前用户目录下的 Claude Code 数据，**无需配置**：
 
 - 对话文件：`~/.claude/projects/`
+- 本地账户概况：`~/.claude.json`
+- 活跃会话心跳：`~/.claude/sessions/`
 - 官方额度（可选）：`~/.claude/.credentials.json`
 
 因此本工具面向**已在本机使用 Claude Code** 的用户。
+
+新增的本地账户与实时会话数据均为只读。服务端只按白名单返回界面所需字段，不返回机器标识、账户 UUID、组织 UUID、PID 或完整工作目录；邮箱与组织名称默认脱敏，身份明文默认不下发。
 
 ## 配置
 
 编辑 `config.json`：
 
 ```json
-{ "host": "127.0.0.1", "port": 8788, "openBrowserOnInstall": true }
+{
+  "host": "127.0.0.1",
+  "port": 8788,
+  "openBrowserOnInstall": true,
+  "localData": {
+    "enabled": true,
+    "revealIdentity": false
+  }
+}
 ```
+
+`localData.enabled` 控制本地账户与实时会话接入；`localData.revealIdentity` 仅在服务和请求都来自回环地址时允许前端切换显示邮箱及组织明文。
 
 也支持环境变量覆盖：
 
@@ -79,7 +93,10 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 |---|---|---|
 | `CHATS_HOST` | 监听地址 | `127.0.0.1` |
 | `CHATS_PORT` | 监听端口 | `8788` |
+| `CLAUDE_DIR` | Claude Code 数据目录 | `~/.claude` |
+| `CLAUDE_JSON` | 本地账户概况文件 | `~/.claude.json` |
 | `CLAUDE_PROJECTS_DIR` | 对话文件目录 | `~/.claude/projects` |
+| `CLAUDE_SESSIONS_DIR` | 活跃会话心跳目录 | `~/.claude/sessions` |
 | `CHATS_RECEIPT_DIR` | 账单导出目录 | 桌面 |
 
 ## 目录结构

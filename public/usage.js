@@ -104,6 +104,8 @@
     localError: null,
     localLoading: false,
     localRequest: 0,
+    profile: null,
+    profileRequest: 0,
     loading: false,
     miniEl: null,
     insightView: 'overview',
@@ -140,6 +142,7 @@
 
   function mount(container) {
     mountedEl = container;
+    loadProfile(false);
     if (state.usage || state.local) {
       render();
       reloadAll(false);
@@ -151,6 +154,7 @@
 
   async function reloadAll(skel) {
     if (state.loading) return;
+    loadProfile(!!skel);
     const request = ++state.localRequest;
     state.loading = true;
     state.localLoading = true;
@@ -172,6 +176,20 @@
       state.localLoading = false;
       if (mountedEl) render();
       renderMiniFromData(state.miniEl, state.usage);
+    }
+  }
+
+  async function loadProfile(force) {
+    if (!A || !A.getProfile) return;
+    const request = ++state.profileRequest;
+    try {
+      const data = await A.getProfile(force);
+      if (request !== state.profileRequest) return;
+      state.profile = data;
+      if (mountedEl && !state.loading) render();
+    } catch (_) {
+      if (request !== state.profileRequest) return;
+      state.profile = null;
     }
   }
 
@@ -506,6 +524,10 @@
     const push = (label, value) => { if (value != null && value !== '') rows.push(kv(label, value)); };
 
     push('消费状态', spend.enabled ? '已启用' : '未启用');
+    const localReason = state.profile && state.profile.available && state.profile.usage
+      ? state.profile.usage.extraUsageDisabledReason
+      : null;
+    if (spend.enabled === false && localReason) push('未启用原因', localReason.label || localReason.code);
     push('已用', money(spend.usedUsd));
     push('上限', money(spend.limitUsd));
     push('用量比例', spend.percent != null && isFinite(+spend.percent) ? pct1(spend.percent) : null);
@@ -566,7 +588,7 @@
     if (!d) { el.innerHTML = ''; return; }
     if (d.source === 'error') {
       el.innerHTML =
-        '<button class="usg-mini" id="usgMiniBtn" data-tip="查看额度详情">' +
+        '<button class="usg-mini" id="usgMiniBtn">' +
           '<span class="usg-mini-head">' +
             '<span class="usg-mini-label">账户额度</span>' +
             '<span class="usg-mini-tag">暂不可用</span>' +
@@ -585,7 +607,7 @@
     const wkCol = progressColor(wkPct, wk.severity);
     const tag = '账户额度';
     el.innerHTML =
-      '<button class="usg-mini" id="usgMiniBtn" data-tip="查看额度详情" style="--sess-col:' + col + ';--sess-pct:' + sessPct + '%;--week-col:' + wkCol + ';--week-pct:' + wkPct + '%">' +
+      '<button class="usg-mini" id="usgMiniBtn" style="--sess-col:' + col + ';--sess-pct:' + sessPct + '%;--week-col:' + wkCol + ';--week-pct:' + wkPct + '%">' +
         '<span class="usg-mini-head">' +
           '<span class="usg-mini-label">本时段额度</span>' +
           '<span class="usg-mini-tag">' + esc(tag) + '</span>' +

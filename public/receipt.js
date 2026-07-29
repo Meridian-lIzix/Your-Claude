@@ -72,24 +72,50 @@
 
   let current = null;
   let printing = false;
+  let conversationRequest = null;
+  let conversationRequestId = 0;
+
+  function cancel(clearHud) {
+    const pending = !!conversationRequest;
+    conversationRequestId++;
+    if (conversationRequest) conversationRequest.abort();
+    conversationRequest = null;
+    if (clearHud || pending) {
+      current = null;
+      const hud = document.getElementById('convHud');
+      if (hud) hud.innerHTML = '';
+    }
+    return pending;
+  }
 
   async function onConversation(meta) {
     const hud = document.getElementById('convHud');
     if (!hud) return;
+    const requestId = ++conversationRequestId;
+    if (conversationRequest) conversationRequest.abort();
+    const controller = new AbortController();
+    conversationRequest = controller;
     current = null;
     hud.innerHTML = hudShell('<div class="rcpt-loading">正在结算本次对话用量…</div>');
 
     let data;
     try {
       const r = await fetch('/api/conversation-cost?project=' +
-        encodeURIComponent(meta.project) + '&id=' + encodeURIComponent(meta.id));
+        encodeURIComponent(meta.project) + '&id=' + encodeURIComponent(meta.id), {
+        signal: controller.signal,
+      });
       if (!r.ok) throw new Error('cost ' + r.status);
       data = await r.json();
+      if (requestId !== conversationRequestId) return;
       if (data.currency && CC().setCurrency) CC().setCurrency(data.currency);
     } catch (e) {
+      if (e.name === 'AbortError' || requestId !== conversationRequestId) return;
       hud.innerHTML = hudShell('<div class="rcpt-loading">用量数据暂不可用</div>');
       return;
+    } finally {
+      if (conversationRequest === controller) conversationRequest = null;
     }
+    if (requestId !== conversationRequestId) return;
     current = data;
     renderHud(hud, data);
   }
@@ -546,5 +572,5 @@
     });
   }
 
-  window.ChatsReceipt = { onConversation: onConversation };
+  window.ChatsReceipt = { onConversation: onConversation, cancel: cancel };
 })();

@@ -8,6 +8,9 @@ const el = {
   search: $('#search'),
   refresh: $('#refreshBtn'),
   health: $('#healthDot'),
+  navLive: $('#navLive'),
+  navLiveText: $('#navLiveText'),
+  navServiceText: $('#navServiceText'),
   card: $('#elementsCard'),
   folder: $('#elFolder'),
   command: $('#elCommand'),
@@ -21,6 +24,12 @@ const el = {
 let allConversations = [];
 let activeKey = null;
 let fullPreview = false;
+let currentView = null;
+let profileCache = null;
+let profileCachedAt = 0;
+let profilePromise = null;
+let conversationRequest = null;
+let conversationRenderId = 0;
 window.ChatsApp = window.ChatsApp || {};
 if (window.ChatsApp.showUsagePanel == null) window.ChatsApp.showUsagePanel = true;
 
@@ -48,6 +57,23 @@ function fullTime(iso) {
   return isNaN(d) ? '' : d.toLocaleString('zh-CN', { hour12: false });
 }
 
+function getProfile(force) {
+  if (!force && profileCache && Date.now() - profileCachedAt < 60000) return Promise.resolve(profileCache);
+  if (profilePromise) return profilePromise;
+  profilePromise = fetch('/api/profile', { cache: 'no-store' })
+    .then((response) => {
+      if (!response.ok) throw new Error('profile ' + response.status);
+      return response.json();
+    })
+    .then((data) => {
+      profileCache = data;
+      profileCachedAt = Date.now();
+      return data;
+    })
+    .finally(() => { profilePromise = null; });
+  return profilePromise;
+}
+
 function bytes(n) {
   if (!n) return '';
   if (n < 1024) return n + ' B';
@@ -68,11 +94,44 @@ function toast(msg) {
   toast._t = setTimeout(() => el.toast.classList.remove('show'), 1900);
 }
 
+function resetTranscript() {
+  const transcript = document.createElement('div');
+  transcript.className = 'transcript';
+  transcript.id = 'transcript';
+  el.transcript.replaceWith(transcript);
+  el.transcript = transcript;
+}
+
+function cancelConversationWork(resetActive) {
+  const receiptPending = window.ChatsReceipt && window.ChatsReceipt.cancel
+    ? window.ChatsReceipt.cancel(false)
+    : false;
+  if (!conversationRequest && !el.transcript.hasAttribute('aria-busy') && !receiptPending) return;
+  conversationRenderId++;
+  if (conversationRequest) conversationRequest.abort();
+  conversationRequest = null;
+  if (resetActive) {
+    resetTranscript();
+    el.card.hidden = true;
+    el.empty.style.display = 'flex';
+    activeKey = null;
+    document.querySelectorAll('.conv-item.active').forEach((node) => node.classList.remove('active'));
+  } else {
+    const loader = el.transcript.querySelector('.transcript-loader');
+    if (loader) loader.remove();
+    el.transcript.removeAttribute('aria-busy');
+  }
+}
+
 function setFullPreview(on) {
+  const wasFullPreview = fullPreview;
   fullPreview = !!on;
   document.body.classList.toggle('is-full-preview', fullPreview);
   if (el.fullBack) el.fullBack.hidden = !fullPreview;
   if (fullPreview) el.preview.focus({ preventScroll: true });
+  if (wasFullPreview && !fullPreview && window.matchMedia('(max-width: 820px)').matches) {
+    cancelConversationWork(true);
+  }
 }
 
 async function copyText(text) {
@@ -146,6 +205,7 @@ function renderList(items) {
       item.className = 'conv-item' + (key === activeKey ? ' active' : '');
       item.dataset.key = key;
       item.innerHTML = `
+        <span class="ci-live-dot" aria-hidden="true"></span>
         <span class="ci-title">${esc(c.title)}</span>
         <span class="ci-sub">
           <span class="tag">${c.messageCount} 条</span>
@@ -159,6 +219,7 @@ function renderList(items) {
     el.list.appendChild(group);
   }
   updateGlobalToggle();
+  syncLiveConversations(window.ChatsLive && window.ChatsLive.current());
 }
 
 function toggleFolder(cwd, groupEl) {
@@ -188,7 +249,7 @@ function updateGlobalToggle() {
   const keys = currentFolderKeys();
   const allCollapsed = keys.length > 0 && keys.every((k) => collapsedFolders.has(k));
   btn.classList.toggle('all-collapsed', allCollapsed);
-  btn.setAttribute('data-tip', allCollapsed ? '展开全部文件夹' : '折叠全部文件夹');
+  btn.setAttribute('aria-label', allCollapsed ? '展开全部文件夹' : '折叠全部文件夹');
 }
 
 function applySearch() {
@@ -210,7 +271,7 @@ async function loadConversations() {
     allConversations = data.conversations || [];
     const folders = new Set(allConversations.map((c) => c.cwd)).size;
     el.listMeta.innerHTML = `<span class="list-meta-text">${allConversations.length} 段对话 · ${folders} 个文件夹</span>` +
-      `<button class="list-collapse-btn" id="listCollapseBtn" type="button" data-tip="折叠全部文件夹">${I('chevronDown', 16)}</button>`;
+      `<button class="list-collapse-btn" id="listCollapseBtn" type="button" aria-label="折叠全部文件夹">${I('chevronDown', 16)}</button>`;
     el.listMeta.querySelector('#listCollapseBtn').addEventListener('click', toggleAllFolders);
     applySearch();
     route();
@@ -224,12 +285,16 @@ async function loadConversations() {
 }
 
 async function openConversation(c) {
+  const renderId = ++conversationRenderId;
+  if (conversationRequest) conversationRequest.abort();
+  if (window.ChatsReceipt && window.ChatsReceipt.cancel) window.ChatsReceipt.cancel(true);
+  const controller = new AbortController();
+  conversationRequest = controller;
   activeKey = c.project + '/' + c.id;
 
   const hash = '#/conv/' + c.project + '/' + c.id;
   if (location.hash !== hash) history.replaceState(null, '', hash);
   showView('conv');
-  setFullPreview(window.matchMedia('(max-width: 820px)').matches);
   document.querySelectorAll('.conv-item').forEach((n) =>
     n.classList.toggle('active', n.dataset.key === activeKey));
 
@@ -238,25 +303,40 @@ async function openConversation(c) {
   el.command.textContent = '加载中…';
   el.empty.style.display = 'none';
   el.transcript.innerHTML = '<div class="spinner"></div>';
+  el.transcript.removeAttribute('aria-busy');
   el.preview.scrollTop = 0;
+  setFullPreview(window.matchMedia('(max-width: 820px)').matches);
 
   try {
-    const r = await fetch(`/api/conversation?project=${encodeURIComponent(c.project)}&id=${encodeURIComponent(c.id)}`);
+    const r = await fetch(`/api/conversation?project=${encodeURIComponent(c.project)}&id=${encodeURIComponent(c.id)}`, {
+      signal: controller.signal,
+    });
     if (!r.ok) throw new Error('not found');
     const conv = await r.json();
+    if (renderId !== conversationRenderId) return;
     el.command.textContent = conv.resumeCommand;
     el.folder.textContent = conv.cwd;
-    renderTranscript(conv);
+    const rendering = renderTranscript(conv, renderId);
 
     if (window.ChatsReceipt) {
       window.ChatsReceipt.onConversation({ project: c.project, id: c.id, title: conv.title, cwd: conv.cwd });
     }
+    await rendering;
   } catch (e) {
+    if (e.name === 'AbortError' || renderId !== conversationRenderId) return;
     el.transcript.innerHTML = `<div class="empty-state" style="padding:40px"><p>加载对话失败</p></div>`;
+    el.transcript.removeAttribute('aria-busy');
+  } finally {
+    if (conversationRequest === controller) conversationRequest = null;
   }
 }
 
-function renderTranscript(conv) {
+function nextRenderFrame() {
+  return new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+async function renderTranscript(conv, renderId) {
+  const target = el.transcript;
   const frag = document.createDocumentFragment();
 
   const header = document.createElement('div');
@@ -273,12 +353,30 @@ function renderTranscript(conv) {
     </div>`;
   frag.appendChild(header);
 
-  for (const msg of conv.messages) {
-    const node = renderMessage(msg);
-    if (node) frag.appendChild(node);
+  const loader = document.createElement('div');
+  loader.className = 'spinner transcript-loader';
+  frag.appendChild(loader);
+  target.replaceChildren(frag);
+  target.setAttribute('aria-busy', 'true');
+
+  let index = 0;
+  while (index < conv.messages.length) {
+    if (renderId !== conversationRenderId || target !== el.transcript) return;
+    const chunk = document.createDocumentFragment();
+    const startedAt = performance.now();
+    let rendered = 0;
+    while (index < conv.messages.length && rendered < 32 && (rendered === 0 || performance.now() - startedAt < 8)) {
+      const node = renderMessage(conv.messages[index++]);
+      if (node) chunk.appendChild(node);
+      rendered++;
+    }
+    target.insertBefore(chunk, loader);
+    if (index < conv.messages.length) await nextRenderFrame();
   }
-  el.transcript.innerHTML = '';
-  el.transcript.appendChild(frag);
+
+  if (renderId !== conversationRenderId || target !== el.transcript) return;
+  loader.remove();
+  target.removeAttribute('aria-busy');
 }
 
 const ROLE_INFO = {
@@ -350,20 +448,38 @@ function appendImage(parent, im) {
 function foldBlock(label, badge, cls, text) {
   const details = document.createElement('details');
   details.className = 'fold ' + cls;
-  const lines = String(text || '').split('\n').length;
-  details.innerHTML = `
-    <summary>
-      <span class="caret">${I('chevronRight', 14)}</span>
-      <span>${esc(label)}</span>
-      <span class="badge">${esc(badge)}</span>
-      <span class="count">${lines} 行</span>
-    </summary>
-    <div class="fold-body"><pre>${esc(text)}</pre></div>`;
+  const value = String(text || '');
+  let lines = 1;
+  for (let i = 0; i < value.length; i++) {
+    if (value.charCodeAt(i) === 10) lines++;
+  }
+  const summary = document.createElement('summary');
+  summary.innerHTML = `
+    <span class="caret">${I('chevronRight', 14)}</span>
+    <span>${esc(label)}</span>
+    <span class="badge">${esc(badge)}</span>
+    <span class="count">${lines} 行</span>`;
+  const body = document.createElement('div');
+  body.className = 'fold-body';
+  details.append(summary, body);
+  const hydrate = () => {
+    if (!details.open) return;
+    const pre = document.createElement('pre');
+    pre.textContent = value;
+    body.insertBefore(pre, body.firstChild);
+    details.removeEventListener('toggle', hydrate);
+  };
+  details.addEventListener('toggle', hydrate);
   return details;
 }
 
 const VIEW_IDS = { conv: 'page-conv', dashboard: 'page-dashboard', usage: 'page-usage', custom: 'page-custom' };
 function showView(name) {
+  if (name !== 'conv') cancelConversationWork(true);
+  if (currentView === 'dashboard' && name !== 'dashboard' && window.ChatsDashboard && window.ChatsDashboard.unmount) {
+    window.ChatsDashboard.unmount();
+  }
+  currentView = name;
   const id = VIEW_IDS[name] || VIEW_IDS.conv;
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === id));
   const routeFor = { conv: '#/', dashboard: '#/dashboard', usage: '#/usage', custom: '#/settings' };
@@ -450,6 +566,45 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
+function syncLiveConversations(data) {
+  const sessions = data && Array.isArray(data.sessions) ? data.sessions : [];
+  const statuses = new Map();
+  sessions.forEach((session) => {
+    const key = resolveConversationKey(session);
+    if (key) statuses.set(key, session.status || 'unknown');
+  });
+  document.querySelectorAll('.conv-item').forEach((item) => {
+    const status = statuses.get(item.dataset.key);
+    item.classList.toggle('is-live', !!status);
+    item.classList.toggle('is-live-busy', status === 'busy');
+  });
+}
+
+function resolveConversationKey(session) {
+  if (!session || !session.sessionId) return null;
+  let matches = allConversations.filter((item) => item.id === session.sessionId);
+  if (session.cwdLabel) matches = matches.filter((item) => folderName(item.cwd || item.project) === session.cwdLabel);
+  return matches.length === 1 ? matches[0].project + '/' + matches[0].id : null;
+}
+
+function syncLiveUi(data) {
+  const sessions = data && Array.isArray(data.sessions) ? data.sessions : [];
+  if (el.navLive && el.navLiveText) {
+    el.navLive.hidden = sessions.length === 0;
+    el.navLiveText.textContent = sessions.length + ' 个会话运行中';
+  }
+  if (el.navServiceText) {
+    el.navServiceText.textContent = data && data.version ? 'Local service · v' + data.version : 'Local service';
+  }
+  syncLiveConversations(data);
+}
+
+function initLiveUi() {
+  if (!window.ChatsLive) return;
+  window.ChatsLive.subscribe(syncLiveUi);
+  window.ChatsLive.refresh();
+}
+
 async function checkHealth() {
   try {
     const r = await fetch('/api/health', { cache: 'no-store' });
@@ -460,6 +615,7 @@ async function checkHealth() {
     el.health.className = 'status-dot bad';
     el.health.dataset.tip = '无法连接服务';
   }
+  if (currentView !== 'dashboard' && window.ChatsLive) window.ChatsLive.refresh();
 }
 
 function attachMomentum(node) {
@@ -539,12 +695,13 @@ document.addEventListener('mouseover', (e) => {
 }, { passive: true });
 
 window.ChatsApp = window.ChatsApp || {};
-Object.assign(window.ChatsApp, { esc, fullTime, relTime, folderName, toast, setFullPreview, isUsagePanelVisible, applyUsagePanelPref, setUsagePanelVisible, openConversationByKey(key) {
+Object.assign(window.ChatsApp, { esc, fullTime, relTime, folderName, toast, setFullPreview, getProfile, resolveConversationKey, isUsagePanelVisible, applyUsagePanelPref, setUsagePanelVisible, openConversationByKey(key) {
   const slash = key.indexOf('/');
   const c = allConversations.find((x) => x.project === key.slice(0, slash) && x.id === key.slice(slash + 1));
   if (c) { location.hash = '#/conv/' + key; }
 } });
 
+initLiveUi();
 loadAppPrefs().then(() => {
   route();
   loadConversations();

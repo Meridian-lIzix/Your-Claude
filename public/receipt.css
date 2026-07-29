@@ -72,14 +72,8 @@
   padding: 11px 20px; border-radius: var(--radius-sm);
   display: inline-flex; align-items: center; gap: 8px;
   box-shadow: 5px 5px 11px var(--nm-dark), -5px -5px 11px var(--nm-light);
-  transition: box-shadow .2s ease, background .2s ease, transform .12s ease;
 }
 .rcpt-print-btn .rcpt-pico { font-size: 15px; line-height: 1; }
-.rcpt-print-btn:hover {
-  background: linear-gradient(145deg, var(--coral-deep), var(--coral-press));
-  box-shadow: 3px 3px 7px var(--nm-dark), -3px -3px 7px var(--nm-light);
-}
-.rcpt-print-btn:active { box-shadow: var(--sh-inset-sm); }
 .rcpt-print-btn:disabled, .rcpt-print-btn.is-busy {
   cursor: default; opacity: 0.7;
   background: linear-gradient(145deg, var(--coral-soft), var(--coral-deep));
@@ -94,10 +88,7 @@
   padding: 11px 18px; border-radius: var(--radius-sm);
   display: inline-flex; align-items: center; gap: 8px;
   box-shadow: var(--sh-raised-sm);
-  transition: box-shadow .2s ease, color .2s ease, transform .12s ease;
 }
-.rcpt-full-btn:hover { color: var(--coral-deep); box-shadow: var(--sh-raised-xs); }
-.rcpt-full-btn:active { box-shadow: var(--sh-inset-sm); }
 @keyframes rcpt-print-pulse {
   0%, 100% { transform: translateY(0); opacity: 1; }
   50% { transform: translateY(-2px); opacity: 0.6; }

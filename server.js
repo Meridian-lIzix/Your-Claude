@@ -6,9 +6,12 @@ const path = require('path');
 const os = require('os');
 const analytics = require('./lib/analytics');
 const usage = require('./lib/usage');
+const profile = require('./lib/profile');
+const live = require('./lib/live');
 const extraLedger = require('./lib/extra-usage');
 const { normalizeModel } = require('./lib/pricing');
 const pricing = require('./lib/pricing');
+const { PROJECTS_DIR } = require('./lib/paths');
 
 const ROOT = __dirname;
 let cfg = { host: '127.0.0.1', port: 8788 };
@@ -18,13 +21,21 @@ try {
 
 const HOST = process.env.CHATS_HOST || cfg.host;
 const PORT = parseInt(process.env.CHATS_PORT || cfg.port, 10);
-const PROJECTS_DIR = process.env.CLAUDE_PROJECTS_DIR ||
-  path.join(os.homedir(), '.claude', 'projects');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 
 const BLOCK_CHAR_CAP = 20000;
 
 const USAGE_LIMITS = cfg.usageLimits || {};
+const LOCAL_DATA = cfg.localData || {};
+
+function isLoopback(value) {
+  const address = String(value || '').toLowerCase();
+  return address === '127.0.0.1' || address === '::1' || address === 'localhost' || address === '::ffff:127.0.0.1';
+}
+
+function canRevealIdentity(req) {
+  return LOCAL_DATA.revealIdentity === true && isLoopback(HOST) && isLoopback(req.socket && req.socket.remoteAddress);
+}
 
 function desktopDir() {
   const home = os.homedir();
@@ -317,13 +328,26 @@ function sendJson(res, code, obj) {
   res.end(body);
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   let u;
   try { u = new URL(req.url, `http://${req.headers.host}`); }
   catch (_) { res.writeHead(400); res.end('bad request'); return; }
   const p = u.pathname;
 
   try {
+    if (p === '/api/profile') {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'use GET' });
+      return sendJson(res, 200, profile.getProfile({
+        enabled: LOCAL_DATA.enabled !== false,
+        revealIdentity: canRevealIdentity(req),
+      }));
+    }
+    if (p === '/api/live') {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'use GET' });
+      return sendJson(res, 200, await live.getLive({
+        enabled: LOCAL_DATA.enabled !== false,
+      }));
+    }
     if (p === '/api/health') {
       return sendJson(res, 200, { ok: true, uptime: process.uptime(), pid: process.pid, projectsDir: PROJECTS_DIR });
     }

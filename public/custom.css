@@ -457,17 +457,12 @@
   border-radius: var(--radius-sm);
   border: none;
   cursor: pointer;
-  transition: box-shadow 0.14s, opacity 0.14s;
 }
 
 .pp-save-btn.solid {
   background: linear-gradient(145deg, var(--coral), var(--coral-deep));
   color: #fff;
   box-shadow: 3px 3px 8px rgba(151, 140, 117, 0.5);
-}
-
-.pp-save-btn.solid:active {
-  box-shadow: var(--sh-inset-sm);
 }
 
 .pp-save-btn:disabled {

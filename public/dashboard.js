@@ -12,8 +12,9 @@
     { key: '30', label: '近 30 天' },
   ];
 
-  let state = { range: 'all', customFrom: '', customTo: '', data: null, loading: false, reqSeq: 0 };
+  let state = { range: 'all', customFrom: '', customTo: '', data: null, profile: null, live: null, loading: false, reqSeq: 0, profileSeq: 0 };
   let mountedEl = null;
+  let liveUnsubscribe = null;
 
   function esc(s) { return A && A.esc ? A.esc(s) : String(s == null ? '' : s); }
 
@@ -44,13 +45,48 @@
   }
 
   function mount(container) {
+    if (mountedEl === container && liveUnsubscribe) return;
+    if (mountedEl && mountedEl !== container) unmount();
     mountedEl = container;
+    if (window.ChatsLive) {
+      liveUnsubscribe = window.ChatsLive.subscribe((data) => {
+        state.live = data;
+        updateLivePanel();
+      });
+      window.ChatsLive.startPolling();
+    }
+    loadProfile(false);
     if (state.data) {
       render();
       reload(false);
     } else {
       renderSkeleton();
       reload(true);
+    }
+  }
+
+  function unmount() {
+    state.reqSeq++;
+    state.profileSeq++;
+    if (liveUnsubscribe) liveUnsubscribe();
+    liveUnsubscribe = null;
+    if (window.ChatsLive) window.ChatsLive.stopPolling();
+    mountedEl = null;
+  }
+
+  async function loadProfile(force) {
+    if (!A || !A.getProfile) return;
+    const request = ++state.profileSeq;
+    try {
+      const data = await A.getProfile(force);
+      if (request !== state.profileSeq) return;
+      state.profile = data;
+      renderIdentity();
+      if (state.data && mountedEl && mountedEl.querySelector('.page-grid')) renderBody();
+    } catch (_) {
+      if (request !== state.profileSeq) return;
+      state.profile = null;
+      renderIdentity();
     }
   }
 
@@ -113,19 +149,23 @@
     if (!mountedEl) return;
     mountedEl.innerHTML =
       head() +
+      identityHost() +
       '<div class="dash-loading"><div class="spinner"></div>' +
       '<p class="muted">正在汇总所有对话的用量…</p></div>';
     bindHead();
+    renderIdentity();
   }
 
   function renderError() {
     if (!mountedEl) return;
     mountedEl.innerHTML =
       head() +
+      identityHost() +
       '<div class="dash-loading panel"><div class="dash-empty-mark">' + I('inbox', 36) + '</div>' +
       '<p class="muted">无法加载统计数据，请确认本地服务正在运行。</p>' +
       '<button class="ghost-btn" id="dashRetry">重试</button></div>';
     bindHead();
+    renderIdentity();
     const rt = document.getElementById('dashRetry');
     if (rt) rt.addEventListener('click', () => reload(true));
   }
@@ -144,13 +184,13 @@
         '</div>' +
         '<div class="dash-controls">' +
           '<div class="dash-datewrap">' +
-            '<button class="dash-datebtn' + (state.customFrom && state.customTo ? ' active' : '') + '" id="dashDateBtn" type="button" aria-label="选择日期范围" aria-expanded="false" aria-controls="dashDatePop" data-tip="选择日期范围">' +
+            '<button class="dash-datebtn' + (state.customFrom && state.customTo ? ' active' : '') + '" id="dashDateBtn" type="button" aria-label="选择日期范围" aria-expanded="false" aria-controls="dashDatePop">' +
               '<span class="dash-dateico" aria-hidden="true">' + I('calendar', 18) + '</span>' +
             '</button>' +
             '<div class="dash-datepop" id="dashDatePop" hidden></div>' +
           '</div>' +
           '<div class="dash-segctl" role="group" aria-label="统计范围">' + segs + '</div>' +
-          '<button class="dash-refresh" id="dashRefresh" data-tip="重新汇总">刷新</button>' +
+          '<button class="dash-refresh" id="dashRefresh">刷新</button>' +
         '</div>' +
       '</div>';
   }
@@ -195,15 +235,94 @@
       rb.classList.add('spinning');
 
       state.data = null;
+      loadProfile(true);
       reload(true);
     });
   }
 
   function render() {
     if (!mountedEl) return;
-    mountedEl.innerHTML = head() + '<div class="page-grid dash-grid"></div>';
+    mountedEl.innerHTML = head() + identityHost() + '<div class="page-grid dash-grid"></div>';
     bindHead();
+    renderIdentity();
     renderBody();
+  }
+
+  function identityHost() {
+    return '<div class="dash-identity-host" id="dashIdentityHost"></div>';
+  }
+
+  function shortDate(iso) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (isNaN(date)) return '';
+    return date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  }
+
+  function enumLabel(value) {
+    return String(value || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+  }
+
+  function identityField(label, field) {
+    const profile = state.profile || {};
+    const identity = profile.identity || {};
+    const item = identity[field];
+    if (!item || !item.masked) return '';
+    if (profile.privacy && profile.privacy.canRevealIdentity && item.value) {
+      return '<button class="dash-identity-chip" type="button" data-profile-field="' + field + '" aria-pressed="false">' + esc(label + ' ' + item.masked) + '</button>';
+    }
+    return '<span class="dash-identity-chip">' + esc(label + ' ' + item.masked) + '</span>';
+  }
+
+  function identityTiers() {
+    const profile = state.profile;
+    const usage = profile && profile.available ? profile.usage : null;
+    if (!usage) return '';
+    const tiers = [
+      ['组织档位', usage.organizationRateLimitTier || '未提供'],
+      ['个人档位', usage.userRateLimitTier || '未提供'],
+    ];
+    return tiers.map((tier) => '<span class="drr-chip dash-identity-tier">' + esc(tier[0]) + ' <b>' + esc(tier[1]) + '</b></span>').join('');
+  }
+
+  function identityHtml() {
+    const profile = state.profile;
+    if (!profile || !profile.available || !profile.identity) return '';
+    const identity = profile.identity;
+    const displayName = identity.displayName || 'Claude Code';
+    const badges = [];
+    if (identity.seatTier) badges.push('<span class="drr-chip">方案 ' + esc(enumLabel(identity.seatTier)) + '</span>');
+    if (identity.billingType) badges.push('<span class="drr-chip">计费 ' + esc(enumLabel(identity.billingType)) + '</span>');
+    if (identity.subscriptionCreatedAt) badges.push('<span class="dash-identity-date">订阅于 ' + esc(shortDate(identity.subscriptionCreatedAt)) + '</span>');
+    return '' +
+      '<div class="dash-identity" aria-label="本地 Claude 账户信息">' +
+        '<span class="dash-identity-avatar" aria-hidden="true"><img src="/claude-logo.jpg" alt=""></span>' +
+        '<strong class="dash-identity-name">' + esc(displayName) + '</strong>' +
+        '<div class="dash-identity-fields">' +
+          identityField('邮箱', 'email') +
+          identityField('组织', 'organization') +
+          identityTiers() +
+          badges.join('') +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderIdentity() {
+    if (!mountedEl) return;
+    const host = mountedEl.querySelector('#dashIdentityHost');
+    if (!host) return;
+    host.innerHTML = identityHtml();
+    host.querySelectorAll('[data-profile-field]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const identity = state.profile && state.profile.identity;
+        const item = identity && identity[button.dataset.profileField];
+        if (!item || !item.value) return;
+        const pressed = button.getAttribute('aria-pressed') === 'true';
+        const label = button.dataset.profileField === 'email' ? '邮箱 ' : '组织 ';
+        button.textContent = label + (pressed ? item.masked : item.value);
+        button.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+      });
+    });
   }
 
   function renderBody() {
@@ -216,6 +335,7 @@
     grid.innerHTML = kpiGrid(T, TD, d) + dashboardPanels(d);
     paintCharts(d);
     bindRecent();
+    bindLive();
   }
 
   function kpiGrid(T, TD, d) {
@@ -237,8 +357,14 @@
       kpi(I('messageCircle', 15), '对话数', fmtInt(T.conversations), null),
       kpi(I('target', 15), '缓存命中率', hit, null, true),
       kpi(I('timer', 15), '平均响应', avg, null, true, 's'),
-      diskCard(d),
     ];
+    const companion = state.profile && state.profile.available && state.profile.companion;
+    if (companion && companion.days > 0) {
+      const first = shortDate(companion.firstTokenAt);
+      cards.push(kpi(I('calendar', 15), '陪伴时长', fmtInt(companion.days) + '天',
+        '启动 ' + fmtInt(companion.startupCount) + ' 次' + (first ? ' · 首次 ' + first : ''), false, null, 'kpi-companion'));
+    }
+    cards.push(diskCard(d));
     return '<div class="kpi-grid dash-kpis">' + cards.join('') + '</div>';
   }
 
@@ -265,9 +391,9 @@
       '</div>';
   }
 
-  function kpi(ico, label, value, sub, small, unit) {
+  function kpi(ico, label, value, sub, small, unit, className) {
     return '' +
-      '<div class="kpi">' +
+      '<div class="kpi' + (className ? ' ' + esc(className) : '') + '">' +
         '<div class="kl"><span class="kico">' + ico + '</span>' + esc(label) + '</div>' +
         '<div class="kv' + (small ? ' sm' : '') + '">' + esc(value) +
           (unit ? '<span class="unit">' + esc(unit) + '</span>' : '') + '</div>' +
@@ -277,6 +403,7 @@
 
   function dashboardPanels(d) {
     return '' +
+      livePanel() +
       '<div class="dash-columns">' +
         '<div class="dash-column dash-column-left">' +
           modelPanel() +
@@ -287,6 +414,61 @@
           recentPanel(d) +
         '</div>' +
       '</div>';
+  }
+
+  function liveDuration(session) {
+    const started = session && session.startedAt ? new Date(session.startedAt).getTime() : NaN;
+    let milliseconds = isNaN(started) ? +(session && session.runtimeMs) || 0 : Date.now() - started;
+    milliseconds = Math.max(0, milliseconds);
+    const minutes = Math.floor(milliseconds / 60000);
+    if (minutes < 60) return Math.max(1, minutes) + ' 分钟';
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + ' 小时 ' + (minutes % 60) + ' 分';
+    return Math.floor(hours / 24) + ' 天 ' + (hours % 24) + ' 小时';
+  }
+
+  function livePanelBody() {
+    const sessions = state.live && Array.isArray(state.live.sessions) ? state.live.sessions : [];
+    if (!sessions.length) return '';
+    const rows = sessions.map((session) => {
+      const conversationKey = A && A.resolveConversationKey ? A.resolveConversationKey(session) : null;
+      const tag = conversationKey ? 'button' : 'div';
+      const attr = conversationKey
+        ? ' type="button" data-key="' + esc(conversationKey) + '"'
+        : '';
+      return '<' + tag + ' class="dash-live-row' + (conversationKey ? ' is-link' : '') + '"' + attr + '>' +
+        '<span class="dash-live-state ' + esc(session.status || 'unknown') + '" aria-hidden="true"></span>' +
+        '<span class="dash-live-main"><strong>' + esc(session.name || 'Claude Code') + '</strong><span>' + esc(session.cwdLabel || '本地会话') + '</span></span>' +
+        '<span class="dash-live-meta"><span>' + esc(liveDuration(session)) + '</span>' +
+          (session.version ? '<code>v' + esc(session.version) + '</code>' : '') + '</span>' +
+      '</' + tag + '>';
+    }).join('');
+    return '<h3 class="section-title"><span class="st-ico">' + I('clock') + '</span>实时会话<span class="dash-live-count">' + sessions.length + '</span></h3>' +
+      '<div class="dash-live-list scroll-zone">' + rows + '</div>';
+  }
+
+  function livePanel() {
+    const body = livePanelBody();
+    return '<section class="panel dash-livepanel" id="dashLivePanel"' + (body ? '' : ' hidden') + '>' + body + '</section>';
+  }
+
+  function updateLivePanel() {
+    if (!mountedEl) return;
+    const panel = mountedEl.querySelector('#dashLivePanel');
+    if (!panel) return;
+    const body = livePanelBody();
+    panel.hidden = !body;
+    panel.innerHTML = body;
+    bindLive();
+  }
+
+  function bindLive() {
+    if (!mountedEl) return;
+    mountedEl.querySelectorAll('.dash-live-row[data-key]').forEach((row) => {
+      row.addEventListener('click', () => {
+        if (row.dataset.key && A.openConversationByKey) A.openConversationByKey(row.dataset.key);
+      });
+    });
   }
 
   function modelPanel() {
@@ -474,5 +656,5 @@
     return Math.round(n).toLocaleString('en-US');
   }
 
-  window.ChatsDashboard = { mount };
+  window.ChatsDashboard = { mount, unmount };
 })();

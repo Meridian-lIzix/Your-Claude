@@ -75,7 +75,8 @@
     const node = root || document;
     node.addEventListener('pointermove', (e) => {
       const hit = e.target.closest ? e.target.closest('[data-tip]') : null;
-      showTip(hit, e.clientX, e.clientY);
+      const buttonTip = hit && hit.closest('button, a.nav-btn, [role="button"]');
+      showTip(buttonTip ? null : hit, e.clientX, e.clientY);
     });
     node.addEventListener('pointerleave', hideTip);
     node.addEventListener('pointerdown', hideTip);
@@ -191,6 +192,13 @@
           'data-tipc': col,
         });
         svg.appendChild(dot);
+        const hit = dot.cloneNode(false);
+        hit.setAttribute('fill', 'transparent');
+        hit.setAttribute('stroke', 'transparent');
+        hit.setAttribute('stroke-width', '4');
+        hit.setAttribute('vector-effect', 'non-scaling-stroke');
+        hit.setAttribute('pointer-events', 'all');
+        svg.appendChild(hit);
       });
     });
     bindTips(svg);
