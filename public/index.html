@@ -10,16 +10,33 @@
   <link rel="stylesheet" href="/dashboard.css?v=20260729-buttons1" />
   <link rel="stylesheet" href="/usage.css?v=20260729-tier1" />
   <link rel="stylesheet" href="/custom.css?v=20260729-buttons1" />
-  <link rel="stylesheet" href="/anamnesis.css?v=20260729-buttons7" />
+  <link rel="stylesheet" href="/anamnesis.css?v=20261015-grok2" />
+  <link rel="stylesheet" href="/grok.css?v=20261015-grok2" />
+  <link rel="stylesheet" href="/gemini.css?v=20261126-agy1" />
 </head>
 <body>
   <div class="app">
 
     <nav class="nav-rail" id="navRail">
-      <a class="nav-brand" href="#/dashboard" aria-label="Your Claude dashboard">
-        <img src="/claude-logo.jpg" alt="Claude" />
-        <span class="nav-brand-copy"><strong>Your Claude</strong><span>Local workspace</span></span>
-      </a>
+      <div class="nav-brand">
+        <button class="brand-logo-btn" id="providerLogoBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="providerMenu" aria-label="切换 Claude Code、Grok 或 Gemini (AGY)">
+          <img id="brandLogo" src="/claude-logo.jpg" alt="Claude" />
+        </button>
+        <a class="nav-brand-copy" id="brandHome" href="#/dashboard">
+          <strong id="brandName">Your Claude</strong><span id="brandTag">Local workspace</span>
+        </a>
+      </div>
+      <div class="provider-menu" id="providerMenu" role="menu" hidden>
+        <button type="button" role="menuitemradio" data-provider="claude" aria-checked="true">
+          <img src="/claude-logo.jpg" alt="" /><span>Claude Code</span>
+        </button>
+        <button type="button" role="menuitemradio" data-provider="grok" aria-checked="false">
+          <img src="/grok-logo.png" alt="" /><span>Grok</span>
+        </button>
+        <button type="button" role="menuitemradio" data-provider="agy" aria-checked="false">
+          <img src="/gemini-logo.svg?v=20261127-agy2" alt="" /><span>Gemini (AGY)</span>
+        </button>
+      </div>
       <a class="nav-btn" data-route="#/dashboard" href="#/dashboard">
         <span class="ni ni-dashboard" aria-hidden="true"></span><span class="nl">仪表盘</span>
       </a>
@@ -42,8 +59,8 @@
         <aside class="sidebar" id="sidebar">
           <header class="brand">
             <div class="brand-text">
-              <h1>Claude&nbsp;Code</h1>
-              <p>对话历史可视化</p>
+              <h1 id="sideTitle">Claude Code</h1>
+              <p id="sideSubtitle">对话历史可视化</p>
             </div>
           </header>
 
@@ -97,7 +114,7 @@
             <div class="empty-state" id="emptyState">
               <div class="empty-mark" aria-hidden="true"></div>
               <h2>选择一段对话开始预览</h2>
-              <p>左侧列表中的每条记录都是一次 Claude Code 会话。<br/>点击即可在此处查看完整的对话历史。</p>
+              <p id="emptyCopy">左侧列表中的每条记录都是一次 Claude Code 会话。<br/>点击即可在此处查看完整的对话历史。</p>
             </div>
             <div class="transcript" id="transcript"></div>
           </section>
@@ -116,14 +133,15 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.ChatsApp = window.ChatsApp || {};</script>
+  <script src="/provider.js?v=20261127-agy2"></script>
   <script src="/icons.js?v=20260715-disk1"></script>
-  <script src="/charts.js?v=20260729-buttons1"></script>
+  <script src="/charts.js?v=20261126-agy1"></script>
   <script src="/datepicker.js?v=20260714-icons1"></script>
-  <script src="/receipt.js?v=20260729-perf1"></script>
+  <script src="/receipt.js?v=20261127-agy2"></script>
   <script src="/live.js?v=20260729-local1"></script>
-  <script src="/dashboard.js?v=20260729-tier1"></script>
-  <script src="/usage.js?v=20260729-tier1"></script>
-  <script src="/custom.js?v=20260714-icons1"></script>
-  <script src="/app.js?v=20260729-buttons1"></script>
+  <script src="/dashboard.js?v=20261015-grok2"></script>
+  <script src="/usage.js?v=20261126-agy1"></script>
+  <script src="/custom.js?v=20261015-grok2"></script>
+  <script src="/app.js?v=20261015-grok2"></script>
 </body>
 </html>

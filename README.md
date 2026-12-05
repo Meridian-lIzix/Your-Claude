@@ -67,6 +67,10 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 因此本工具面向**已在本机使用 Claude Code** 的用户。
 
+点左上角 logo，可以在 **Claude Code**、**Grok** 和 **Gemini (AGY)** 之间切换。Grok 读取本机 `~/.grok/sessions`，界面改为 xAI 的白底黑字，功能与 Claude 面板相同：对话、仪表盘、用量、自定义定价、账单、实时会话和账户概况。Grok 没有本地官方额度文件，用量页只显示本地会话统计，不会请求 xAI。自定义定价写在 `data/grok-custom-pricing.json`，与 Claude 分开；未启用时费用按会话里记录的 `costUsdTicks` 计算。
+
+Gemini (AGY) 读取本机 Google Antigravity（CLI / 桌面版 / IDE）的会话：`~/.gemini/antigravity*/brain/<会话 ID>/.system_generated/logs/transcript*.jsonl`，标题、工作区与运行状态来自同目录的 `conversation_summaries.db` 与 `annotations/`（只读；SQLite 读取需要 Node.js 22.5+，更低版本会自动回退为批注标题或首条提问）。界面使用 Google Material 风格的浅色蓝白配色与四色图表。恢复命令为 `agy --resume`。Gemini 没有本地官方额度文件，用量页只显示本地会话统计，不会请求 Google；内置 Gemini 单价为估算值，可在设置页自定义，保存在 `data/agy-custom-pricing.json`，与 Claude / Grok 分开。实时会话只返回白名单字段，不返回进程 PID、端口、CSRF 令牌或完整工作目录。
+
 新增的本地账户与实时会话数据均为只读。服务端只按白名单返回界面所需字段，不返回机器标识、账户 UUID、组织 UUID、PID 或完整工作目录；邮箱与组织名称默认脱敏，身份明文默认不下发。
 
 ## 配置
@@ -97,6 +101,10 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 | `CLAUDE_JSON` | 本地账户概况文件 | `~/.claude.json` |
 | `CLAUDE_PROJECTS_DIR` | 对话文件目录 | `~/.claude/projects` |
 | `CLAUDE_SESSIONS_DIR` | 活跃会话心跳目录 | `~/.claude/sessions` |
+| `GROK_HOME` | Grok 主目录 | `~/.grok` |
+| `GROK_SESSIONS_DIR` | Grok Build 会话目录 | `~/.grok/sessions` |
+| `GEMINI_HOME` | Gemini / Antigravity 主目录 | `~/.gemini` |
+| `AGY_DATA_DIR` | 只读取指定的单个 Antigravity 数据目录（含 `brain/`） | 自动扫描 `antigravity*` |
 | `CHATS_RECEIPT_DIR` | 账单导出目录 | 桌面 |
 
 ## 目录结构
@@ -118,6 +126,6 @@ install.ps1        Windows 自启安装
 
 ## 免责声明
 
-本项目是非官方社区项目，与 Anthropic 不存在隶属关系，亦未获得 Anthropic 的赞助或背书。Claude、Claude Code、Anthropic 及相关名称和标识归其相应权利人所有。
+本项目是非官方社区项目，与 Anthropic、xAI、Google 不存在隶属关系，亦未获得 Anthropic、xAI 或 Google 的赞助或背书。Gemini、Antigravity、Google 及相关名称和标识归其相应权利人所有。Claude、Claude Code、Anthropic、Grok、xAI 及相关名称和标识归其相应权利人所有。`public/grok-logo.png` 是未经改动的 Grok 图标，不在本项目 MIT 许可范围内。
 
 将第三方名称和品牌资源排除在本项目 MIT 授权范围之外，不构成、替代或暗示任何品牌、商标或 Logo 使用许可。本项目不声明已经获得 Anthropic 的品牌授权；任何使用、修改或再分发相关品牌资源的行为，均应由使用者自行确认并取得所需许可。

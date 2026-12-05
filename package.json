@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/local-data.test.js"
+    "test": "node test/local-data.test.js && node test/grok-sessions.test.js && node test/agy-sessions.test.js"
   },
   "engines": {
     "node": ">=16"

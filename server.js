@@ -11,6 +11,8 @@ const live = require('./lib/live');
 const extraLedger = require('./lib/extra-usage');
 const { normalizeModel } = require('./lib/pricing');
 const pricing = require('./lib/pricing');
+const grok = require('./lib/grok');
+const agy = require('./lib/agy');
 const { PROJECTS_DIR } = require('./lib/paths');
 
 const ROOT = __dirname;
@@ -319,6 +321,14 @@ function serveStatic(req, res, urlPath) {
   });
 }
 
+// Non-Claude providers (grok / agy) share one interface; Claude uses the built-in modules.
+function altProvider(u) {
+  const name = String(u.searchParams.get('provider') || '').toLowerCase();
+  if (name === 'grok') return grok;
+  if (name === 'agy' || name === 'gemini') return agy;
+  return null;
+}
+
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, {
@@ -333,32 +343,34 @@ const server = http.createServer(async (req, res) => {
   try { u = new URL(req.url, `http://${req.headers.host}`); }
   catch (_) { res.writeHead(400); res.end('bad request'); return; }
   const p = u.pathname;
+  const alt = altProvider(u);
 
   try {
     if (p === '/api/profile') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'use GET' });
-      return sendJson(res, 200, profile.getProfile({
+      const profileOptions = {
         enabled: LOCAL_DATA.enabled !== false,
         revealIdentity: canRevealIdentity(req),
-      }));
+      };
+      return sendJson(res, 200, alt ? alt.getProfile(profileOptions) : profile.getProfile(profileOptions));
     }
     if (p === '/api/live') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'use GET' });
-      return sendJson(res, 200, await live.getLive({
-        enabled: LOCAL_DATA.enabled !== false,
-      }));
+      const liveOptions = { enabled: LOCAL_DATA.enabled !== false };
+      return sendJson(res, 200, alt ? await alt.getLive(liveOptions) : await live.getLive(liveOptions));
     }
     if (p === '/api/health') {
-      return sendJson(res, 200, { ok: true, uptime: process.uptime(), pid: process.pid, projectsDir: PROJECTS_DIR });
+      return sendJson(res, 200, { ok: true, uptime: process.uptime(), pid: process.pid, projectsDir: PROJECTS_DIR, providers: ['claude', 'grok', 'agy'] });
     }
     if (p === '/api/conversations') {
+      if (alt) return sendJson(res, 200, { conversations: alt.listConversations(), projectsDir: alt.sessionsRoot() });
       return sendJson(res, 200, { conversations: listConversations(), projectsDir: PROJECTS_DIR });
     }
     if (p === '/api/conversation') {
       const project = u.searchParams.get('project');
       const id = u.searchParams.get('id');
       if (!safeName(project) || !safeName(id)) return sendJson(res, 400, { error: 'invalid project or id' });
-      const conv = loadConversation(project, id);
+      const conv = alt ? alt.loadConversation(project, id) : loadConversation(project, id);
       if (!conv) return sendJson(res, 404, { error: 'not found' });
       return sendJson(res, 200, conv);
     }
@@ -366,25 +378,34 @@ const server = http.createServer(async (req, res) => {
       const project = u.searchParams.get('project');
       const id = u.searchParams.get('id');
       if (!safeName(project) || !safeName(id)) return sendJson(res, 400, { error: 'invalid project or id' });
-      const c = analytics.conversationCost(project, id);
+      const c = alt ? alt.conversationCost(project, id) : analytics.conversationCost(project, id);
       if (!c) return sendJson(res, 404, { error: 'not found' });
-      c.currency = pricing.currency();
+      c.currency = alt ? alt.currency() : pricing.currency();
       return sendJson(res, 200, c);
     }
     if (p === '/api/stats') {
-      const stats = analytics.globalStats({
+      const range = {
         rangeDays: u.searchParams.get('range'),
         from: u.searchParams.get('from'),
         to: u.searchParams.get('to'),
-      });
-      stats.currency = pricing.currency();
-      stats.extraUsage = extraLedger.summary();
+      };
+      const stats = alt ? alt.globalStats(range) : analytics.globalStats(range);
+      if (!alt) stats.currency = pricing.currency();
+      stats.extraUsage = alt
+        ? { currency: 'USD', exponent: 2, currentCredits: 0, archivedCredits: 0, totalCredits: 0, currentAmount: 0, archivedAmount: 0, totalAmount: 0, periods: 0, firstSeenAt: null, updatedAt: null }
+        : extraLedger.summary();
       return sendJson(res, 200, stats);
     }
     if (p === '/api/usage-local') {
-      return sendJson(res, 200, analytics.usageInsights({ range: u.searchParams.get('range') }));
+      const range = { range: u.searchParams.get('range') };
+      return sendJson(res, 200, alt ? alt.usageInsights(range) : analytics.usageInsights(range));
     }
     if (p === '/api/usage') {
+      if (alt) {
+        const d = alt.usageStats();
+        d.weeklyByModelLocal = alt.weeklyModelUsage();
+        return sendJson(res, 200, d);
+      }
       usage.usageStats(USAGE_LIMITS)
         .then((d) => {
           d.weeklyByModelLocal = analytics.weeklyModelUsage();
@@ -411,6 +432,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (p === '/api/pricing' && req.method === 'GET') {
+      if (alt) return sendJson(res, 200, alt.pricingView());
       const cc = pricing.getCustom();
       return sendJson(res, 200, {
         enabled: cc.enabled,
@@ -428,6 +450,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/pricing') {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'use POST' });
+      if (alt) {
+        readJsonBody(req).then((body) => {
+          sendJson(res, 200, Object.assign({ ok: true }, alt.savePricing(body)));
+        }).catch((e) => sendJson(res, 400, { error: String(e && e.message || e) }));
+        return;
+      }
       readJsonBody(req).then((body) => {
         pricing.saveCustom(body);
         const cc = pricing.getCustom();

@@ -10,9 +10,50 @@
     cacheRead:  { label: '缓存读取', color: 'oklch(0.82 0.006 60)' },
     cacheWrite: { label: '缓存写入', color: 'oklch(0.83 0.060 52)' },
   };
+  const MONO = ['#171717', '#525252', '#8a8a8a', '#d4d4d4', '#262626', '#737373', '#a3a3a3', '#e6e6e6'];
+  const MONO_CATEGORY = {
+    input:      { label: '输入',     color: '#171717' },
+    output:     { label: '输出',     color: '#737373' },
+    cacheRead:  { label: '缓存读取', color: '#a3a3a3' },
+    cacheWrite: { label: '缓存写入', color: '#d4d4d4' },
+  };
+  const GOOGLE = ['#4285F4', '#34A853', '#FBBC04', '#EA4335', '#1A73E8', '#188038', '#E37400', '#9334E6'];
+  const GOOGLE_CATEGORY = {
+    input:      { label: '输入',     color: '#4285F4' },
+    output:     { label: '输出',     color: '#34A853' },
+    cacheRead:  { label: '缓存读取', color: '#FBBC04' },
+    cacheWrite: { label: '缓存写入', color: '#EA4335' },
+  };
   const INK = 'oklch(0.44 0.006 60)', FAINT = 'oklch(0.53 0.006 60)', GRID = 'oklch(0.89 0.006 60)';
   const NUM = 'var(--num)';
   let CURRENCY = '$';
+
+  function grokTheme() {
+    return document.documentElement.dataset.provider === 'grok';
+  }
+  function agyTheme() {
+    return document.documentElement.dataset.provider === 'agy';
+  }
+  function themePalette() {
+    return agyTheme() ? GOOGLE : grokTheme() ? MONO : PALETTE;
+  }
+  function themeCategory() {
+    return agyTheme() ? GOOGLE_CATEGORY : grokTheme() ? MONO_CATEGORY : CATEGORY;
+  }
+  function swatch(i) {
+    const palette = themePalette();
+    return palette[i % palette.length];
+  }
+  function ink() { return agyTheme() ? '#1F1F1F' : grokTheme() ? '#171717' : 'oklch(0.20 0.006 60)'; }
+  function faint() { return agyTheme() ? '#5F6368' : grokTheme() ? '#737373' : FAINT; }
+  function grid() { return agyTheme() ? '#E8EDF5' : grokTheme() ? '#ececec' : GRID; }
+  function track() { return agyTheme() ? '#E9EEF6' : grokTheme() ? '#eeeeee' : 'oklch(0.92 0.006 60)'; }
+  function labelInk() { return agyTheme() ? '#444746' : grokTheme() ? '#525252' : INK; }
+  function gaugeColor(v) {
+    if (agyTheme()) return v > 0.85 ? '#EA4335' : v > 0.6 ? '#F9AB00' : '#1A73E8';
+    if (grokTheme()) return v > 0.85 ? '#171717' : v > 0.6 ? '#525252' : '#8a8a8a';
+    return v > 0.85 ? 'oklch(0.47 0.095 40)' : v > 0.6 ? 'oklch(0.56 0.105 42)' : 'oklch(0.66 0.105 45)';
+  }
 
   function el(tag, attrs, kids) {
     const n = document.createElementNS(NS, tag);
@@ -115,12 +156,12 @@
     const total = segs.reduce((a, s) => a + s.value, 0) || 1;
     const svg = el('svg', { viewBox: `0 0 ${size} ${size}`, class: 'cc-donut', width: size, height: size });
 
-    svg.appendChild(el('circle', { cx, cy, r, fill: 'none', stroke: 'oklch(0.92 0.006 60)', 'stroke-width': th }));
+    svg.appendChild(el('circle', { cx, cy, r, fill: 'none', stroke: track(), 'stroke-width': th }));
     let off = 0;
     segs.forEach((s, i) => {
       const frac = s.value / total;
       const dash = frac * C;
-      const col = s.color || PALETTE[i % PALETTE.length];
+      const col = s.color || swatch(i);
       const c = el('circle', {
         cx, cy, r, fill: 'none',
         stroke: col,
@@ -136,10 +177,10 @@
     });
     bindTips(svg);
     if (opts.center) {
-      svg.appendChild(el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', fill: 'oklch(0.20 0.006 60)',
+      svg.appendChild(el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', fill: ink(),
         'font-size': size * 0.16, 'font-weight': 700, 'font-family': NUM }, opts.center.value));
       if (opts.center.label)
-        svg.appendChild(el('text', { x: cx, y: cy + size * 0.12, 'text-anchor': 'middle', fill: INK,
+        svg.appendChild(el('text', { x: cx, y: cy + size * 0.12, 'text-anchor': 'middle', fill: labelInk(),
           'font-size': size * 0.075, 'font-family': 'inherit' }, opts.center.label));
     }
     return svg;
@@ -165,18 +206,18 @@
     for (let t = 0; t <= ticks; t++) {
       const v = (max / ticks) * t;
       const y = Y(v);
-      svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: GRID, 'stroke-width': 1 }));
-      svg.appendChild(el('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', fill: FAINT, 'font-size': 12, 'font-weight': 600, 'font-family': NUM }, yFormat(v)));
+      svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: grid(), 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', fill: faint(), 'font-size': 12, 'font-weight': 600, 'font-family': NUM }, yFormat(v)));
     }
 
     const step = Math.ceil(n / 7);
     labels.forEach((lb, i) => {
       if (i % step !== 0 && i !== n - 1) return;
-      svg.appendChild(el('text', { x: X(i), y: H - 8, 'text-anchor': 'middle', fill: FAINT, 'font-size': 12, 'font-weight': 600, 'font-family': NUM }, lb));
+      svg.appendChild(el('text', { x: X(i), y: H - 8, 'text-anchor': 'middle', fill: faint(), 'font-size': 12, 'font-weight': 600, 'font-family': NUM }, lb));
     });
 
     series.forEach((s, si) => {
-      const col = s.color || PALETTE[si % PALETTE.length];
+      const col = s.color || swatch(si);
       const pts = s.values.map((v, i) => [X(i), Y(v)]);
       const d = linePath(pts, opts.smooth !== false);
       if (opts.area !== false) {
@@ -236,13 +277,13 @@
     const ticks = 4;
     for (let t = 0; t <= ticks; t++) {
       const v = (max / ticks) * t, y = padT + ih - (v / max) * ih;
-      svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: GRID, 'stroke-width': 1 }));
-      svg.appendChild(el('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', fill: FAINT, 'font-size': 12, 'font-weight': 600, 'font-family': NUM }, yFormat(v)));
+      svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: grid(), 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', fill: faint(), 'font-size': 12, 'font-weight': 600, 'font-family': NUM }, yFormat(v)));
     }
     labels.forEach((lb, i) => {
       const cx = padL + slot * i + slot / 2;
       if (i % labelStep === 0 || i === n - 1) {
-      svg.appendChild(el('text', { x: cx, y: H - 8, 'text-anchor': 'middle', fill: FAINT, 'font-size': 12, 'font-weight': 600, 'font-family': NUM }, lb));
+      svg.appendChild(el('text', { x: cx, y: H - 8, 'text-anchor': 'middle', fill: faint(), 'font-size': 12, 'font-weight': 600, 'font-family': NUM }, lb));
       }
       if (stacked) {
         let acc = 0;
@@ -251,7 +292,7 @@
           const bh = (v / max) * ih;
           const y = padT + ih - acc - bh;
           const bw = Math.min(34, slot * 0.6);
-          const col = g.color || PALETTE[gi % PALETTE.length];
+          const col = g.color || swatch(gi);
           const rect = el('rect', { x: cx - bw / 2, y, width: bw, height: bh, rx: 3, fill: col,
             'data-tip': `${g.name} · ${lb}: ${yFormat(v)}`, 'data-tipc': col });
           svg.appendChild(rect);
@@ -263,7 +304,7 @@
           const v = g.values[i] || 0;
           const bh = (v / max) * ih;
           const x = cx - (groups.length * bw) / 2 + gi * bw;
-          const col = g.color || PALETTE[gi % PALETTE.length];
+          const col = g.color || swatch(gi);
           const rect = el('rect', { x, y: padT + ih - bh, width: bw - 2, height: bh, rx: 3, fill: col,
             'data-tip': `${g.name} · ${lb}: ${yFormat(v)}`, 'data-tipc': col });
           svg.appendChild(rect);
@@ -281,12 +322,12 @@
     const th = 14;
     const v = Math.max(0, Math.min(1, opts.value || 0));
     const start = 135, sweep = 270;
-    const col = opts.color || (v > 0.85 ? 'oklch(0.47 0.095 40)' : v > 0.6 ? 'oklch(0.56 0.105 42)' : 'oklch(0.66 0.105 45)');
+    const col = opts.color || gaugeColor(v);
     const svg = el('svg', { viewBox: `0 0 ${size} ${size}`, class: 'cc-gauge', width: size, height: size });
-    svg.appendChild(arc(cx, cy, r, start, start + sweep, th, 'oklch(0.92 0.006 60)'));
+    svg.appendChild(arc(cx, cy, r, start, start + sweep, th, track()));
     if (v > 0) svg.appendChild(arc(cx, cy, r, start, start + sweep * v, th, col, true));
-    svg.appendChild(el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', fill: 'oklch(0.20 0.006 60)', 'font-size': size * 0.2, 'font-weight': 700, 'font-family': NUM }, (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%'));
-    if (opts.label) svg.appendChild(el('text', { x: cx, y: cy + size * 0.16, 'text-anchor': 'middle', fill: INK, 'font-size': size * 0.085, 'font-family': 'inherit' }, opts.label));
+    svg.appendChild(el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', fill: ink(), 'font-size': size * 0.2, 'font-weight': 700, 'font-family': NUM }, (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%'));
+    if (opts.label) svg.appendChild(el('text', { x: cx, y: cy + size * 0.16, 'text-anchor': 'middle', fill: labelInk(), 'font-size': size * 0.085, 'font-family': 'inherit' }, opts.label));
     return svg;
   }
   function polar(cx, cy, r, deg) {
@@ -312,6 +353,6 @@
     return wrap;
   }
 
-  window.ChatsCharts = { donut, lineArea, bars, gauge, legend, fmtNum, fmtUsd, setCurrency, currency, bindDocumentTips, PALETTE, CATEGORY };
+  window.ChatsCharts = { donut, lineArea, bars, gauge, legend, fmtNum, fmtUsd, setCurrency, currency, bindDocumentTips, PALETTE, CATEGORY, themePalette, themeCategory };
   bindDocumentTips(document);
 })();

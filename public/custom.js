@@ -313,14 +313,15 @@
   }
 
   function renderTemplatePanel() {
-    var statusText = state.hasTemplate ? '默认模板：自定义' : '默认模板：Claude 出厂值';
+    var factoryName = window.ChatsApp && window.ChatsApp.provider ? window.ChatsApp.provider.factory : 'Claude';
+    var statusText = state.hasTemplate ? '默认模板：自定义' : '默认模板：' + factoryName + ' 出厂值';
     return '<div class="pp-section pp-template-panel">'
       + '<h3 class="section-title">默认模板</h3>'
       + '<p class="pp-template-status muted">' + esc(statusText) + '</p>'
       + '<div class="pp-template-actions">'
       + '<button class="ghost-btn pp-tpl-restore-btn" id="ppTplRestore">恢复默认</button>'
       + '<button class="ghost-btn pp-tpl-save-btn" id="ppTplSave">存为默认模板</button>'
-      + '<button class="ghost-btn pp-tpl-factory-btn" id="ppTplFactory">恢复出厂 (Claude)</button>'
+      + '<button class="ghost-btn pp-tpl-factory-btn" id="ppTplFactory">恢复出厂 (' + esc(factoryName) + ')</button>'
       + '</div>'
       + '</div>';
   }
@@ -603,7 +604,8 @@
         if (!confirm('恢复出厂设置？将清除所有自定义计费并重置模板。')) return;
         var body = { enabled: false, models: {}, template: null };
         doSave(body, null, function () {
-          window.ChatsApp && window.ChatsApp.toast && window.ChatsApp.toast('已恢复 Claude 出厂设置');
+          var factoryName = window.ChatsApp && window.ChatsApp.provider ? window.ChatsApp.provider.factory : 'Claude';
+          window.ChatsApp && window.ChatsApp.toast && window.ChatsApp.toast('已恢复 ' + factoryName + ' 出厂设置');
         });
       });
     }
@@ -678,6 +680,10 @@
     el = container;
     loadData();
   }
+
+  window.addEventListener('chats-provider-change', function () {
+    if (el) loadData();
+  });
 
   window.ChatsCustom = { mount: mount };
 })();

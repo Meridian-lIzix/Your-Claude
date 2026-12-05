@@ -180,7 +180,7 @@
       '<div class="page-head">' +
         '<div class="pt">' +
           '<h2>统计仪表盘</h2>' +
-          '<span class="sub">所有 Claude Code 对话的 Token 用量与消费总览</span>' +
+          '<span class="sub">' + esc(A.provider && A.provider.dashSub ? A.provider.dashSub : '所有 Claude Code 对话的 Token 用量与消费总览') + '</span>' +
         '</div>' +
         '<div class="dash-controls">' +
           '<div class="dash-datewrap">' +
@@ -289,14 +289,15 @@
     const profile = state.profile;
     if (!profile || !profile.available || !profile.identity) return '';
     const identity = profile.identity;
-    const displayName = identity.displayName || 'Claude Code';
+    const provider = A.provider || {};
+    const displayName = identity.displayName || provider.name || 'Claude Code';
     const badges = [];
     if (identity.seatTier) badges.push('<span class="drr-chip">方案 ' + esc(enumLabel(identity.seatTier)) + '</span>');
     if (identity.billingType) badges.push('<span class="drr-chip">计费 ' + esc(enumLabel(identity.billingType)) + '</span>');
     if (identity.subscriptionCreatedAt) badges.push('<span class="dash-identity-date">订阅于 ' + esc(shortDate(identity.subscriptionCreatedAt)) + '</span>');
     return '' +
-      '<div class="dash-identity" aria-label="本地 Claude 账户信息">' +
-        '<span class="dash-identity-avatar" aria-hidden="true"><img src="/claude-logo.jpg" alt=""></span>' +
+      '<div class="dash-identity" aria-label="' + esc(provider.identityLabel || '本地 Claude 账户信息') + '">' +
+        '<span class="dash-identity-avatar" aria-hidden="true"><img src="' + esc(provider.logo || '/claude-logo.jpg') + '" alt=""></span>' +
         '<strong class="dash-identity-name">' + esc(displayName) + '</strong>' +
         '<div class="dash-identity-fields">' +
           identityField('邮箱', 'email') +
@@ -438,7 +439,7 @@
         : '';
       return '<' + tag + ' class="dash-live-row' + (conversationKey ? ' is-link' : '') + '"' + attr + '>' +
         '<span class="dash-live-state ' + esc(session.status || 'unknown') + '" aria-hidden="true"></span>' +
-        '<span class="dash-live-main"><strong>' + esc(session.name || 'Claude Code') + '</strong><span>' + esc(session.cwdLabel || '本地会话') + '</span></span>' +
+        '<span class="dash-live-main"><strong>' + esc(session.name || (A.provider && A.provider.name) || 'Claude Code') + '</strong><span>' + esc(session.cwdLabel || '本地会话') + '</span></span>' +
         '<span class="dash-live-meta"><span>' + esc(liveDuration(session)) + '</span>' +
           (session.version ? '<code>v' + esc(session.version) + '</code>' : '') + '</span>' +
       '</' + tag + '>';
@@ -544,7 +545,7 @@
         .map((m, i) => ({
           label: (m.label || modelLabel(m.model)),
           value: m.tokens || 0,
-          color: C.PALETTE[i % C.PALETTE.length],
+          color: (C.themePalette ? C.themePalette() : C.PALETTE)[i % (C.themePalette ? C.themePalette() : C.PALETTE).length],
         }));
       donutEl.innerHTML = '';
       if (segs.length) {
@@ -585,7 +586,7 @@
 
     const trendEl = mountedEl.querySelector('#dashTrend');
     const legEl = mountedEl.querySelector('#dashTrendLegend');
-    const cat = C.CATEGORY;
+    const cat = C.themeCategory ? C.themeCategory() : C.CATEGORY;
     const catDefs = [
       { key: 'input', meta: cat.input },
       { key: 'output', meta: cat.output },
@@ -627,7 +628,7 @@
       if (series.length) {
         spendEl.appendChild(C.bars({
           labels: labels,
-          groups: [{ name: '每日消费', color: 'oklch(0.66 0.105 45)', values: series.map((s) => +s.cost || 0) }],
+          groups: [{ name: '每日消费', color: (C.themePalette ? C.themePalette()[0] : 'oklch(0.66 0.105 45)'), values: series.map((s) => +s.cost || 0) }],
           height: 230,
           padLeft: 72,
           yFormat: C.fmtUsd,
@@ -655,6 +656,16 @@
     n = +n || 0;
     return Math.round(n).toLocaleString('en-US');
   }
+
+  window.addEventListener('chats-provider-change', () => {
+    state.data = null;
+    state.profile = null;
+    state.live = null;
+    const container = mountedEl;
+    if (!container) return;
+    unmount();
+    mount(container);
+  });
 
   window.ChatsDashboard = { mount, unmount };
 })();

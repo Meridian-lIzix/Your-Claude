@@ -14,6 +14,19 @@
 
   function progressColor(pct, severity) {
     const p = +pct || 0;
+    if (document.documentElement.dataset.provider === 'agy') {
+      if (severity === 'critical' || severity === 'exceeded' || p >= 90) return '#EA4335';
+      if (severity === 'warning' || severity === 'allowed_warning' || p >= 70) return '#F9AB00';
+      if (p >= 35) return '#1A73E8';
+      return '#34A853';
+    }
+    const grok = document.documentElement.dataset.provider === 'grok';
+    if (grok) {
+      if (severity === 'critical' || severity === 'exceeded' || p >= 90) return '#171717';
+      if (severity === 'warning' || severity === 'allowed_warning' || p >= 70) return '#525252';
+      if (p >= 35) return '#737373';
+      return '#d4d4d4';
+    }
     if (severity === 'critical' || severity === 'exceeded' || p >= 90) return 'oklch(0.47 0.095 40)';
     if (severity === 'warning' || severity === 'allowed_warning' || p >= 70) return 'oklch(0.56 0.105 42)';
     if (p >= 35) return 'oklch(0.66 0.105 45)';
@@ -248,7 +261,7 @@
     return '' +
       '<div class="page-head">' +
         '<div class="pt"><h2>额度用量</h2>' +
-        '<span class="sub">Anthropic 官方额度与本地对话统计</span></div>' +
+        '<span class="sub">' + esc(A.provider && A.provider.usageSub ? A.provider.usageSub : 'Anthropic 官方额度与本地对话统计') + '</span></div>' +
         '<button class="dash-refresh' + (state.loading ? ' spinning' : '') + '" id="usgRefresh" type="button"' + (state.loading ? ' disabled' : '') + '>刷新</button>' +
       '</div>';
   }
@@ -265,7 +278,7 @@
   }
 
   function quotaErrorCard(d) {
-    const reason = d && d.reason ? d.reason : (state.usageError && state.usageError.message) || '请检查 Claude OAuth 凭证或网络连接';
+    const reason = d && d.reason ? d.reason : (state.usageError && state.usageError.message) || (A.provider && A.provider.quotaHint) || '请检查 Claude OAuth 凭证或网络连接';
     return '<section class="panel usg-source-error"><div class="dash-empty-mark">' + I('inbox', 36) + '</div><b>官方额度暂不可用</b><span>' + esc(reason) + '</span><button class="ghost-btn" id="usgRetry" type="button">重试</button></section>';
   }
 
@@ -360,7 +373,8 @@
     const rows = info.models.map((model, index) => {
       const total = directTokens(model);
       const pct = info.total ? (total / info.total * 100).toFixed(1) + '%' : '0.0%';
-      const color = C.PALETTE[index % C.PALETTE.length];
+      const palette = C.themePalette ? C.themePalette() : C.PALETTE;
+      const color = palette[index % palette.length];
       return '<div class="usg-model-summary">' +
         '<span class="usg-model-name"><i style="background:' + color + '"></i>' + esc(friendlyModel(model.model, model.label)) + '</span>' +
         '<span class="usg-model-io">' + esc(fmtModelTokens(model.input) + ' in · ' + fmtModelTokens(model.output) + ' out') + '</span>' +
@@ -406,7 +420,7 @@
     const labels = series.map((day) => shortDate(day.date));
     const groups = info.models.map((model, index) => ({
       name: friendlyModel(model.model, model.label),
-      color: C.PALETTE[index % C.PALETTE.length],
+      color: (C.themePalette ? C.themePalette() : C.PALETTE)[index % (C.themePalette ? C.themePalette() : C.PALETTE).length],
       values: series.map((day) => {
         const row = (day.models || []).find((item) => item.model === model.model);
         return directTokens(row);
@@ -472,7 +486,10 @@
   function modelUsageCard(wm, local) {
     const localModels = local && local.models;
     const useLocal = !!(local && local.available && localModels);
-    const items = [
+    const dynamic = local && Array.isArray(local.entries) && local.entries.length;
+    const items = dynamic
+      ? local.entries.slice(0, 6).map((row) => [row.model, fmtModelTokens(row.tokens)])
+      : [
       ['Fable 周用量', 'fable'],
       ['Opus 周用量', 'opus'],
       ['Sonnet 周用量', 'sonnet'],
@@ -624,6 +641,17 @@
     const btn = document.getElementById('usgMiniBtn');
     if (btn) btn.addEventListener('click', () => { location.hash = '#/usage'; });
   }
+
+  window.addEventListener('chats-provider-change', () => {
+    state.loading = false;
+    state.usage = null;
+    state.local = null;
+    state.usageError = null;
+    state.localError = null;
+    state.profile = null;
+    if (mountedEl) reloadAll(true);
+    else if (state.miniEl) renderMini(state.miniEl);
+  });
 
   window.ChatsUsage = { mount, renderMini, reload: () => reloadAll(true) };
 })();

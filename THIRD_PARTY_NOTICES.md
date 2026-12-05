@@ -20,6 +20,20 @@ Claude、Claude Code、Anthropic 及相关产品名称、模型名称和标识�
 
 `docs/dashboard.png` 与 `docs/receipt.png` 中的原创界面编排可适用本项目许可，但截图中嵌入的第三方名称、Logo 和品牌元素不随截图获得本项目的 MIT 授权。
 
+## xAI 与 Grok
+
+Grok、xAI 及相关产品名称和标识归其相应权利人所有。本项目对这些名称的引用仅用于说明本地 Grok Build 会话的来源。
+
+本项目与 xAI 不存在隶属关系，亦未获得 xAI 的赞助或背书。
+
+`public/grok-logo.png` 取自 `https://grok.com/images/apple-touch-icon.png`，文件保持原样，不包含在本项目的 MIT 许可范围内。
+
+## Google、Gemini 与 Antigravity
+
+Google、Gemini、Antigravity 及相关产品名称和标识归其相应权利人所有。本项目对这些名称的引用仅用于说明本地 Gemini / Antigravity (AGY) 会话的来源。
+
+本项目与 Google 不存在隶属关系，亦未获得 Google 的赞助或背书。`public/gemini-logo.svg` 与 `public/receipt.js` 中的 `drawGeminiMark` 是本项目自行绘制的四角星示意图形，并非 Google 官方 Logo；Google Material 风格配色仅为色值参考。
+
 ## 收据中的像素螃蟹
 
 `public/receipt.js` 中的 `drawCrabLogo` 函数、字符矩阵及其生成的像素螃蟹图形，以及 `docs/receipt.png` 中对应的渲染结果，作为 Claude Code 相关品牌素材单独列出。仓库中没有该图形的来源说明或品牌授权记录，因此这些内容不包含在项目版权人授予的 MIT 许可范围内。

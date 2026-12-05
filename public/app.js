@@ -392,10 +392,11 @@ function renderMessage(msg) {
   const wrap = document.createElement('div');
   wrap.className = 'msg ' + msg.role;
   const info = ROLE_INFO[msg.role] || ROLE_INFO.assistant;
+  const label = msg.role === 'assistant' && window.ChatsApp.provider ? window.ChatsApp.provider.assistant : info.label;
 
   const head = document.createElement('div');
   head.className = 'msg-role';
-  head.innerHTML = `<span class="avatar">${I(info.icon, 14)}</span><span>${esc(info.label)}</span>` +
+  head.innerHTML = `<span class="avatar">${I(info.icon, 14)}</span><span>${esc(label)}</span>` +
     (msg.timestamp ? `<span style="font-weight:500;color:var(--brown-faint);text-transform:none;letter-spacing:0">· ${esc(fullTime(msg.timestamp))}</span>` : '') +
     (msg.model ? `<span style="margin-left:auto;font-weight:500;color:var(--brown-faint);text-transform:none">${esc(msg.model)}</span>` : '');
   wrap.appendChild(head);
@@ -700,6 +701,22 @@ Object.assign(window.ChatsApp, { esc, fullTime, relTime, folderName, toast, setF
   const c = allConversations.find((x) => x.project === key.slice(0, slash) && x.id === key.slice(slash + 1));
   if (c) { location.hash = '#/conv/' + key; }
 } });
+
+window.addEventListener('chats-provider-change', () => {
+  profileCache = null;
+  profileCachedAt = 0;
+  allConversations = [];
+  activeKey = null;
+  resetTranscript();
+  el.card.hidden = true;
+  el.empty.style.display = 'flex';
+  if (location.hash.indexOf('#/conv/') === 0) location.hash = '#/';
+  loadAppPrefs().then(() => {
+    route();
+    loadConversations();
+  });
+  if (window.ChatsLive) window.ChatsLive.refresh();
+});
 
 initLiveUi();
 loadAppPrefs().then(() => {

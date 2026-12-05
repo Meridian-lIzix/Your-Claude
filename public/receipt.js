@@ -181,11 +181,12 @@
       const now = new Date();
       const d = current;
       const idHex = hex6(d.id);
-      const receiptId = 'CC_' + compactDate(now) + '_' + compactTime(now) + '_' + idHex;
-      const filename = 'ClaudeCode-Receipt-' + String(d.id || '').slice(0, 8) +
+      const mark = receiptBrand();
+      const receiptId = mark.code + '_' + compactDate(now) + '_' + compactTime(now) + '_' + idHex;
+      const filename = ((APP().provider && APP().provider.receiptPrefix) || 'ClaudeCode-Receipt-') + String(d.id || '').slice(0, 8) +
         '-' + compactDate(now) + '-' + compactTime(now) + '.png';
 
-      const canvas = buildReceiptCanvas(d, now, receiptId);
+      const canvas = buildReceiptCanvas(d, now, receiptId, mark);
 
       await playPrintAnimation(canvas);
 
@@ -212,7 +213,21 @@
     }
   }
 
-  function buildReceiptCanvas(d, now, receiptId) {
+  function receiptBrand() {
+    const p = APP().provider || {};
+    const grok = p.id === 'grok';
+    const agy = p.id === 'agy';
+    return {
+      grok: grok,
+      agy: agy,
+      store: p.receiptStore || (grok ? 'GROK' : 'CLAUDE CODE'),
+      vendor: p.receiptVendor || (grok ? 'xAI' : 'ANTHROPIC'),
+      code: p.receiptCode || (grok ? 'GK' : 'CC'),
+      machine: p.receiptMachine || (grok ? 'GROK · THERMAL' : 'CLAUDE CODE · THERMAL'),
+    };
+  }
+
+  function buildReceiptCanvas(d, now, receiptId, mark) {
     const DPR = 2;
     const W = 380;
     const PAD = 26;
@@ -235,16 +250,20 @@
     function layout(ctx, draw) {
       y = ZIG + 18;
 
-      const logoW = 96;
-      const logoH = logoW * 0.72;
+      const logoW = mark && mark.agy ? 68 : mark && mark.grok ? 84 : 96;
+      const logoH = mark && mark.agy ? logoW : mark && mark.grok ? logoW * 33 / 35 : logoW * 0.72;
       const lcy = y + logoH / 2;
-      if (draw) drawCrabLogo(ctx, W / 2, lcy, logoW, logoH, INK);
-      y += logoH + 14;
+      if (draw) {
+        if (mark && mark.agy) drawGeminiMark(ctx, W / 2, lcy, logoW, INK);
+        else if (mark && mark.grok) drawGrokMark(ctx, W / 2, lcy, logoW, INK);
+        else drawCrabLogo(ctx, W / 2, lcy, logoW, logoH, INK);
+      }
+      y += logoH + (mark && mark.agy ? 34 : 14);
 
       if (draw) {
         ctx.fillStyle = INK;
         ctx.textAlign = 'center';
-        drawSpaced(ctx, 'CLAUDE CODE', W / 2, y, '700 22px ' + MONO, 3);
+        drawSpaced(ctx, (mark && mark.store) || 'CLAUDE CODE', W / 2, y, '700 22px ' + MONO, 3);
       }
       y += 24;
       if (draw) {
@@ -260,7 +279,7 @@
       y += 6;
       divider(ctx, draw, innerL, innerR, INK);
 
-      line(ctx, draw, 'PROVIDER:', 'ANTHROPIC', INK, FAINT, MONO, innerL, innerR);
+      line(ctx, draw, 'PROVIDER:', (mark && mark.vendor) || 'ANTHROPIC', INK, FAINT, MONO, innerL, innerR);
       line(ctx, draw, 'MODEL:', String(d.model || 'unknown'), INK, FAINT, MONO, innerL, innerR);
       line(ctx, draw, 'CONTEXT USED:', grp(d.peakContext), INK, FAINT, MONO, innerL, innerR);
       y += 4;
@@ -397,6 +416,36 @@
     ctx.textAlign = prev;
   }
 
+  function drawGeminiMark(ctx, cx, cy, boxW, ink) {
+    const vb = 28;
+    const scale = boxW / vb;
+    const paths = [
+      'M14 28C14 26.0633 13.6267 24.2433 12.88 22.54C12.1567 20.8367 11.165 19.355 9.905 18.095C8.645 16.835 7.16333 15.8433 5.46 15.12C3.75667 14.3733 1.93667 14 0 14C1.93667 14 3.75667 13.6383 5.46 12.915C7.16333 12.1683 8.645 11.165 9.905 9.905C11.165 8.645 12.1567 7.16333 12.88 5.46C13.6267 3.75667 14 1.93667 14 0C14 1.93667 14.3617 3.75667 15.085 5.46C15.8317 7.16333 16.835 8.645 18.095 9.905C19.355 11.165 20.8367 12.1683 22.54 12.915C24.2433 13.6383 26.0633 14 28 14C26.0633 14 24.2433 14.3733 22.54 15.12C20.8367 15.8433 19.355 16.835 18.095 18.095C16.835 19.355 15.8317 20.8367 15.085 22.54C14.3617 24.2433 14 26.0633 14 28Z',
+    ];
+    ctx.save();
+    ctx.translate(cx - (vb * scale) / 2, cy - (vb * scale) / 2);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = ink;
+    for (let i = 0; i < paths.length; i++) ctx.fill(new Path2D(paths[i]));
+    ctx.restore();
+  }
+
+  function drawGrokMark(ctx, cx, cy, boxW, ink) {
+    const vbW = 35;
+    const vbH = 33;
+    const scale = boxW / vbW;
+    const paths = [
+      'M13.2371 21.0407L24.3186 12.8506C24.8619 12.4491 25.6384 12.6057 25.8973 13.2294C27.2597 16.5185 26.651 20.4712 23.9403 23.1851C21.2297 25.8989 17.4581 26.4941 14.0108 25.1386L10.2449 26.8843C15.6463 30.5806 22.2053 29.6665 26.304 25.5601C29.5551 22.3051 30.562 17.8683 29.6205 13.8673L29.629 13.8758C28.2637 7.99809 29.9647 5.64871 33.449 0.844576C33.5314 0.730667 33.6139 0.616757 33.6964 0.5L29.1113 5.09055V5.07631L13.2343 21.0436',
+      'M10.9503 23.0313C7.07343 19.3235 7.74185 13.5853 11.0498 10.2763C13.4959 7.82722 17.5036 6.82767 21.0021 8.2971L24.7595 6.55998C24.0826 6.07017 23.215 5.54334 22.2195 5.17313C17.7198 3.31926 12.3326 4.24192 8.67479 7.90126C5.15635 11.4239 4.0499 16.8403 5.94992 21.4622C7.36924 24.9165 5.04257 27.3598 2.69884 29.826C1.86829 30.7002 1.0349 31.5745 0.36364 32.5L10.9474 23.0341',
+    ];
+    ctx.save();
+    ctx.translate(cx - (vbW * scale) / 2, cy - (vbH * scale) / 2);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = ink;
+    for (let i = 0; i < paths.length; i++) ctx.fill(new Path2D(paths[i]));
+    ctx.restore();
+  }
+
   function drawCrabLogo(ctx, cx, cy, logoW, logoH, ink) {
     const Q = {
       ' ': 0, '█': 15,
@@ -501,12 +550,12 @@
           '<div class="rcpt-printer">' +
             '<div class="rcpt-printer-top">' +
               '<span class="rcpt-led"></span>' +
-              '<span class="rcpt-pbrand">CLAUDE&nbsp;CODE&nbsp;·&nbsp;THERMAL</span>' +
+              '<span class="rcpt-pbrand">' + esc(receiptBrand().machine).replace(/ /g, '&nbsp;') + '</span>' +
             '</div>' +
             '<div class="rcpt-slot"><span class="rcpt-slot-lip"></span></div>' +
           '</div>' +
           '<div class="rcpt-paper-window">' +
-            '<img class="rcpt-paper" alt="Claude Code 账单" ' +
+            '<img class="rcpt-paper" alt="' + esc((APP().provider && APP().provider.receiptAlt) || 'Claude Code 账单') + '" ' +
               'style="width:' + cssW + 'px" src="' + img + '" />' +
           '</div>' +
         '</div>';
